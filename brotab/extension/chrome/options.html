@@ -1,3 +1,95 @@
+
+<!DOCTYPE html>
+<html data-lt-adjust-appearance="true" data-lt-force-appearance="default">
+	<head>
+		<meta charset="utf-8" />
+		<!-- Use relative paths here for Safari extension -->
+		<link rel="stylesheet" href="../common/base.css" />
+		<link rel="stylesheet" href="options.css" />
+		<link rel="shortcut icon" href="../assets/images/favicon.ico" />
+		<title data-t="settingsHeadline"></title>
+	</head>
+
+	<body>
+		<div class="lt-options__header">
+			<div class="lt-options__headerLogo lt-icon__lt"></div>
+			<div class="lt-options__headerTitle">
+				<strong>LanguageTool</strong> - <span data-t="privacyNoteSlogan">Proofreading Software</span>
+			</div>
+		</div>
+
+		<div class="lt-options__wrapper">
+			<h1 data-t="settingsHeadline"></h1>
+			<div class="lt-options__banner" id="banner">
+				<h3 data-t="settingsPremiumHeadline"></h3>
+				<p data-t="settingsPremiumText"></p>
+				<a
+					class="lt-btn lt-btn__white"
+					data-t="settingsPremiumButton"
+					data-premium-link
+					href="https://languagetool.org/premium?pk_campaign=addon2-options"
+					target="_blank"
+				></a>
+				<span class="lt-options__discount" id="lt-options-discount">
+					<span id="lt-options-dicount-percent"></span>
+					<span id="lt-options-discount-expires"></span>
+				</span>
+			</div>
+
+			<div class="lt-options-static lt-icon__lt" id="login">
+				<span data-t="settingsAccountHeadline"></span>
+				<a
+					class="lt-options__badge"
+					id="lt-options__package-badge-container"
+					target="_blank"
+					data-premium-link
+					href="https://languagetool.org/premium?pk_campaign=addon2-options"
+				></a>
+			</div>
+
+			<form id="login-options" class="lt-static-box lt-static-box--offset-top">
+				<div class="lt-options__success" id="login-success"></div>
+				<div class="lt-options__error" id="login-error"></div>
+
+				<div id="lt-login">
+					<h2 class="lt-section-headline" data-t="settingsAccountSubheadline"></h2>
+					<p class="lt-paragraph--2" data-t="settingsAccountDescription"></p>
+					<ul class="lt-bullet-points">
+						<li class="lt-bullet-points__item" data-t="settingsAccountBulletListSync"></li>
+						<li class="lt-bullet-points__item" data-t="settingsAccountBulletListEditor"></li>
+						<li class="lt-bullet-points__item" data-t="settingsAccountBulletListSave"></li>
+					</ul>
+					<div class="lt-btn-wrapper">
+						<div id="haveAccountDesc" class="lt-login__description"></div>
+						<button
+							class="lt-btn lt-btn__blue"
+							data-t="settingsLoginButton"
+							type="submit"
+							id="login-popup-button"
+						></button>
+					</div>
+				</div>
+
+				<div id="lt-account">
+					<div class="lt-settings-info lt-icon__info">
+						<span id="account-text"></span>
+						<span class="lt-account__premium-hint" data-t-html="settingsPremiumFeaturesActivated"></span>
+					</div>
+					<button
+						class="lt-btn lt-btn__secondary"
+						id="manage-account-button"
+						data-t="settingsManageAccountButton"
+						type="button"
+					></button>
+					<button
+						class="lt-btn lt-btn-destructive"
+						id="logout-button"
+						data-t="settingsLogoutButton"
+						type="button"
+					></button>
+				</div>
+			</form>
+
 <!DOCTYPE html>
 <html>
 <head><title>My Test Extension Options</title></head>
