@@ -2,6 +2,21 @@
 On startup, connect to the "brotab_mediator" app.
 */
 
+// Global variable to track if keep-alive has started
+let keepAliveStarted = false;
+const KEEP_ALIVE_INTERVAL = 20; // seconds
+
+// Start a keep-alive timer
+function keepAlive() {
+  setInterval(() => {
+    console.log('Keeping service worker alive');
+    // Perform some operation to keep service worker active
+    chrome.runtime.getPlatformInfo(function(info) {
+      console.log('Platform info:', info);
+    });
+  }, KEEP_ALIVE_INTERVAL * 1000);
+}
+
 //const GET_WORDS_SCRIPT = '[...new Set(document.body.innerText.match(/\\w+/g))].sort().join("\\n");';
 const GET_WORDS_SCRIPT = '[...new Set(document.documentElement.innerText.match(#match_regex#))].sort().join(#join_with#);';
 //const GET_TEXT_SCRIPT = 'document.body.innerText.replace(/\\n|\\r|\\t/g, " ");';
@@ -50,10 +65,6 @@ class BrowserTabs {
     throw new Error('getActive is not implemented');
   }
 
-  getActiveScreenshot(onSuccess) {
-    throw new Error('getActiveScreenshot is not implemented');
-  }
-
   runScript(tab_id, script, payload, onSuccess, onError) {
     throw new Error('runScript is not implemented');
   }
@@ -72,30 +83,10 @@ class FirefoxTabs extends BrowserTabs {
   }
 
   query(queryInfo, onSuccess) {
-    if (queryInfo.hasOwnProperty('windowFocused')) {
-      let keepFocused = queryInfo['windowFocused']
-      delete queryInfo.windowFocused;
-      this._browser.tabs.query(queryInfo).then(
-        tabs => {
-          Promise.all(tabs.map(tab => {
-            return new Promise(resolve => {
-              this._browser.windows.get(tab.windowId, {populate: false}, window => {
-                resolve(window.focused === keepFocused ? tab : null);
-              });
-            });
-          })).then(result => {
-            tabs = result.filter(tab => tab !== null);
-            onSuccess(tabs);
-          });
-        },
-        (error) => console.log(`Error executing queryTabs: ${error}`)
-      );
-    } else {
-      this._browser.tabs.query(queryInfo).then(
-        onSuccess,
-        (error) => console.log(`Error executing queryTabs: ${error}`)
-      );
-    }
+    this._browser.tabs.query(queryInfo).then(
+      onSuccess,
+      (error) => console.log(`Error executing queryTabs: ${error}`)
+    );
   }
 
   close(tab_ids, onSuccess) {
@@ -124,45 +115,15 @@ class FirefoxTabs extends BrowserTabs {
   }
 
   create(createOptions, onSuccess) {
-    if (createOptions.windowId === 0) {
-      this._browser.windows.create({ url: createOptions.url }).then(
-        onSuccess,
-        (error) => console.log(`Error: ${error}`)
-      );
-    } else {
-      this._browser.tabs.create(createOptions).then(
-        onSuccess,
-        (error) => console.log(`Error: ${error}`)
-      );
-    }
-  }
-
-  getActive(onSuccess) {
-    this._browser.tabs.query({active: true}).then(
+    this._browser.tabs.create(createOptions).then(
       onSuccess,
       (error) => console.log(`Error: ${error}`)
     );
   }
 
-  getActiveScreenshot(onSuccess) {
-    let queryOptions = { active: true, lastFocusedWindow: true };
-    this._browser.tabs.query(queryOptions).then(
-      (tabs) => {
-        let tab = tabs[0];
-        let windowId = tab.windowId;
-        let tabId = tab.id;
-        this._browser.tabs.captureVisibleTab(windowId, { format: 'png' }).then(
-          function(data) {
-            const message = {
-              tab: tabId,
-              window: windowId,
-              data: data
-            };
-            onSuccess(message);
-          },
-          (error) => console.log(`Error: ${error}`)
-        );
-      },
+  getActive(onSuccess) {
+    this._browser.tabs.query({active: true}).then(
+      onSuccess,
       (error) => console.log(`Error: ${error}`)
     );
   }
@@ -199,24 +160,7 @@ class ChromeTabs extends BrowserTabs {
   }
 
   query(queryInfo, onSuccess) {
-    if (queryInfo.hasOwnProperty('windowFocused')) {
-      let keepFocused = queryInfo['windowFocused']
-      delete queryInfo.windowFocused;
-      this._browser.tabs.query(queryInfo, tabs => {
-        Promise.all(tabs.map(tab => {
-          return new Promise(resolve => {
-            this._browser.windows.get(tab.windowId, {populate: false}, window => {
-              resolve(window.focused === keepFocused ? tab : null);
-            });
-          });
-        })).then(result => {
-          tabs = result.filter(tab => tab !== null);
-          onSuccess(tabs);
-        });
-      });
-    } else {
-      this._browser.tabs.query(queryInfo, onSuccess);
-    }
+    this._browser.tabs.query(queryInfo, onSuccess);
   }
 
   close(tab_ids, onSuccess) {
@@ -240,33 +184,11 @@ class ChromeTabs extends BrowserTabs {
   }
 
   create(createOptions, onSuccess) {
-    if (createOptions.windowId === 0) {
-      this._browser.windows.create({ url: createOptions.url }, onSuccess);
-    } else {
-      this._browser.tabs.create(createOptions, onSuccess);
-    }
+    this._browser.tabs.create(createOptions, onSuccess);
   }
 
   getActive(onSuccess) {
     this._browser.tabs.query({active: true}, onSuccess);
-  }
-
-  getActiveScreenshot(onSuccess) {
-    // this._browser.tabs.captureVisibleTab(null, { format: 'png' }, onSuccess);
-    let queryOptions = { active: true, lastFocusedWindow: true };
-    this._browser.tabs.query(queryOptions, (tabs) => {
-      let tab = tabs[0];
-      let windowId = tab.windowId;
-      let tabId = tab.id;
-      this._browser.tabs.captureVisibleTab(windowId, { format: 'png' }, function(data) {
-        const message = {
-          tab: tabId,
-          window: windowId,
-          data: data
-        };
-        onSuccess(message);
-      });
-    });
   }
 
   runScript(tab_id, script, payload, onSuccess, onError) {
@@ -285,12 +207,7 @@ class ChromeTabs extends BrowserTabs {
   }
 
   getBrowserName() {
-      chrome.storage.sync.get({
-          instanceIdentifier: '[none]'
-        }, function(items) {
-          instanceIdentifier = items.instanceIdentifier;
-      });
-      return "chrome/chromium\t"+instanceIdentifier;
+      return "chrome/chromium";
   }
 }
 
@@ -299,7 +216,6 @@ console.log("Detecting browser");
 var port = undefined;
 var tabs = undefined;
 var browserTabs = undefined;
-var instanceIdentifier = undefined;
 const NATIVE_APP_NAME = 'brotab_mediator';
 reconnect();
 
@@ -318,25 +234,14 @@ function reconnect() {
   } else {
     console.log("Unknown browser detected");
   }
+  
+  // Ensure keep-alive timer is started only once
+  if (!keepAliveStarted) {
+    keepAlive();
+    keepAliveStarted = true;
+  }
 }
 
-
-// see https://stackoverflow.com/a/15479354/258421
-// function naturalCompare(a, b) {
-//     var ax = [], bx = [];
-
-//     a.replace(/(\d+)|(\D+)/g, function(_, $1, $2) { ax.push([$1 || Infinity, $2 || ""]) });
-//     b.replace(/(\d+)|(\D+)/g, function(_, $1, $2) { bx.push([$1 || Infinity, $2 || ""]) });
-
-//     while(ax.length && bx.length) {
-//         var an = ax.shift();
-//         var bn = bx.shift();
-//         var nn = (an[0] - bn[0]) || an[1].localeCompare(bn[1]);
-//         if(nn) return nn;
-//     }
-
-//     return ax.length - bx.length;
-// }
 
 function compareWindowIdTabId(tabA, tabB) {
   if (tabA.windowId != tabB.windowId) {
@@ -381,7 +286,7 @@ function queryTabs(query_info) {
 
     integerKeys = {'windowId': null, 'index': null};
     booleanKeys = {'active': null, 'pinned': null, 'audible': null, 'muted': null, 'highlighted': null,
-      'discarded': null, 'autoDiscardable': null, 'currentWindow': null, 'lastFocusedWindow': null, 'windowFocused': null};
+      'discarded': null, 'autoDiscardable': null, 'currentWindow': null, 'lastFocusedWindow': null};
 
     query = Object.entries(query).reduce((o, [k,v]) => {
       if (booleanKeys.hasOwnProperty(k) && typeof v != 'boolean') {
@@ -406,13 +311,6 @@ function queryTabs(query_info) {
   }
 }
 
-// function moveTabs(move_triplets) {
-//   for (let triplet of move_triplets) {
-//     const [tabId, windowId, index] = triplet;
-//     browserTabs.move(tabId, {index: index, windowId: windowId});
-//   }
-// }
-
 function moveTabs(move_triplets) {
   // move_triplets is a tuple of (tab_id, window_id, new_index)
   if (move_triplets.length == 0) {
@@ -434,20 +332,10 @@ function closeTabs(tab_ids) {
   browserTabs.close(tab_ids, () => port.postMessage('OK'));
 }
 
-function openUrls(urls, window_id, first_result="") {
+function openUrls(urls, window_id) {
   if (urls.length == 0) {
     console.log('Opening urls done');
     port.postMessage([]);
-    return;
-  }
-
-  if (window_id === 0) {
-    browserTabs.create({'url': urls[0], windowId: 0}, (window) => {
-      result = `${window.id}.${window.tabs[0].id}`;
-      console.log(`Opened first window: ${result}`);
-      urls = urls.slice(1);
-      openUrls(urls, window.id, result);
-    });
     return;
   }
 
@@ -461,9 +349,6 @@ function openUrls(urls, window_id, first_result="") {
     }))
   };
   Promise.all(promises).then(result => {
-    if (first_result !== "") {
-      result.unshift(first_result);
-    }
     const data = Array.prototype.concat(...result)
     console.log(`Sending ids back: ${JSON.stringify(data)}`);
     port.postMessage(data)
@@ -514,12 +399,6 @@ function getActiveTabs() {
       var result = tabs.map(tab => tab.windowId + "." + tab.id).toString()
       console.log(`Active tabs: ${result}`);
       port.postMessage(result);
-  });
-}
-
-function getActiveScreenshot() {
-  browserTabs.getActiveScreenshot(data => {
-    port.postMessage(data);
   });
 }
 
@@ -727,11 +606,6 @@ port.onMessage.addListener((command) => {
     getActiveTabs();
   }
 
-  else if (command['name'] == 'get_screenshot') {
-    console.log('Getting visible screenshot');
-    getActiveScreenshot();
-  }
-
   else if (command['name'] == 'get_words') {
     console.log('Getting words from tab:', command['tab_id']);
     getWords(command['tab_id'], command['match_regex'], command['join_with']);
@@ -751,6 +625,12 @@ port.onMessage.addListener((command) => {
     console.log('Getting browser name');
     getBrowserName();
   }
+  
+  // Add handler for heartbeat message if needed
+  else if (command['name'] == 'heartbeat' || command === 'heartbeat') {
+    console.log('Received heartbeat');
+    port.postMessage({ name: 'heartbeat_response' });
+  }
 });
 
 port.onDisconnect.addListener(function() {
@@ -767,13 +647,32 @@ port.onDisconnect.addListener(function() {
 
 console.log("Connected to native app " + NATIVE_APP_NAME);
 
-/*
-On a click on the browser action, send the app a message.
-*/
-// browser.browserAction.onClicked.addListener(() => {
-//   // console.log("Sending:  ping");
-//   // port.postMessage("ping");
-//
-//   console.log('Listing tabs');
-//   listTabs();
-// });
+// Service worker lifecycle event listeners
+self.addEventListener('install', (event) => {
+  console.log('Service worker installed');
+  // Skip waiting phase and become active immediately
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  console.log('Service worker activated');
+  // Take control of all clients immediately
+  event.waitUntil(clients.claim());
+});
+
+// Use Chrome runtime events to keep the service worker alive
+chrome.runtime.onInstalled.addListener(() => {
+  console.log('Extension installed/updated');
+  if (!keepAliveStarted) {
+    keepAlive();
+    keepAliveStarted = true;
+  }
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  console.log('Browser started');
+  if (!keepAliveStarted) {
+    keepAlive();
+    keepAliveStarted = true;
+  }
+});
