@@ -1,109 +1,201 @@
 
 <!DOCTYPE html>
-<html data-lt-adjust-appearance="true" data-lt-force-appearance="default">
-	<head>
-		<meta charset="utf-8" />
-		<!-- Use relative paths here for Safari extension -->
-		<link rel="stylesheet" href="../common/base.css" />
-		<link rel="stylesheet" href="options.css" />
-		<link rel="shortcut icon" href="../assets/images/favicon.ico" />
-		<title data-t="settingsHeadline"></title>
-	</head>
-
-	<body>
-		<div class="lt-options__header">
-			<div class="lt-options__headerLogo lt-icon__lt"></div>
-			<div class="lt-options__headerTitle">
-				<strong>LanguageTool</strong> - <span data-t="privacyNoteSlogan">Proofreading Software</span>
-			</div>
-		</div>
-
-		<div class="lt-options__wrapper">
-			<h1 data-t="settingsHeadline"></h1>
-			<div class="lt-options__banner" id="banner">
-				<h3 data-t="settingsPremiumHeadline"></h3>
-				<p data-t="settingsPremiumText"></p>
-				<a
-					class="lt-btn lt-btn__white"
-					data-t="settingsPremiumButton"
-					data-premium-link
-					href="https://languagetool.org/premium?pk_campaign=addon2-options"
-					target="_blank"
-				></a>
-				<span class="lt-options__discount" id="lt-options-discount">
-					<span id="lt-options-dicount-percent"></span>
-					<span id="lt-options-discount-expires"></span>
-				</span>
-			</div>
-
-			<div class="lt-options-static lt-icon__lt" id="login">
-				<span data-t="settingsAccountHeadline"></span>
-				<a
-					class="lt-options__badge"
-					id="lt-options__package-badge-container"
-					target="_blank"
-					data-premium-link
-					href="https://languagetool.org/premium?pk_campaign=addon2-options"
-				></a>
-			</div>
-
-			<form id="login-options" class="lt-static-box lt-static-box--offset-top">
-				<div class="lt-options__success" id="login-success"></div>
-				<div class="lt-options__error" id="login-error"></div>
-
-				<div id="lt-login">
-					<h2 class="lt-section-headline" data-t="settingsAccountSubheadline"></h2>
-					<p class="lt-paragraph--2" data-t="settingsAccountDescription"></p>
-					<ul class="lt-bullet-points">
-						<li class="lt-bullet-points__item" data-t="settingsAccountBulletListSync"></li>
-						<li class="lt-bullet-points__item" data-t="settingsAccountBulletListEditor"></li>
-						<li class="lt-bullet-points__item" data-t="settingsAccountBulletListSave"></li>
-					</ul>
-					<div class="lt-btn-wrapper">
-						<div id="haveAccountDesc" class="lt-login__description"></div>
-						<button
-							class="lt-btn lt-btn__blue"
-							data-t="settingsLoginButton"
-							type="submit"
-							id="login-popup-button"
-						></button>
-					</div>
-				</div>
-
-				<div id="lt-account">
-					<div class="lt-settings-info lt-icon__info">
-						<span id="account-text"></span>
-						<span class="lt-account__premium-hint" data-t-html="settingsPremiumFeaturesActivated"></span>
-					</div>
-					<button
-						class="lt-btn lt-btn__secondary"
-						id="manage-account-button"
-						data-t="settingsManageAccountButton"
-						type="button"
-					></button>
-					<button
-						class="lt-btn lt-btn-destructive"
-						id="logout-button"
-						data-t="settingsLogoutButton"
-						type="button"
-					></button>
-				</div>
-			</form>
-
-<!DOCTYPE html>
 <html>
-<head><title>My Test Extension Options</title></head>
+<head>
+    <meta charset="utf-8" />
+    <title>BroTab Options</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            margin: 0 auto 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            font-weight: bold;
+        }
+
+        h1 {
+            color: #2d3748;
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #718096;
+            font-size: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            color: #2d3748;
+            font-weight: 500;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            color: #2d3748;
+            transition: border-color 0.2s ease;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .save-button {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .save-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .save-button:active {
+            transform: translateY(0);
+        }
+
+        .status {
+            margin-top: 16px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .status.success {
+            background: #f0fff4;
+            color: #22543d;
+            border: 1px solid #9ae6b4;
+        }
+
+        .status.error {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 1px solid #feb2b2;
+        }
+
+        .description {
+            color: #718096;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .help-text {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+        }
+
+        .help-text h3 {
+            color: #2d3748;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .help-text p {
+            color: #718096;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
 <body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">BT</div>
+            <h1>BroTab Options</h1>
+            <p class="subtitle">Configure your browser instance</p>
+        </div>
 
-<select id="instanceIdentifier">
- <option value="[none]">[none]</option>
-  <option value="chrome1">chrome1</option>
- <option value="chrome2">chrome2</option>
-</select>
+        <div class="description">
+            Select which browser instance BroTab should connect to. This allows you to control multiple Chrome instances from the command line.
+        </div>
 
-<div id="status"></div>
-<button id="save">Save</button>
+        <form>
+            <div class="form-group">
+                <label for="instanceIdentifier">Browser Instance</label>
+                <select id="instanceIdentifier">
+                    <option value="[none]">[none]</option>
+                    <option value="chrome1">chrome1</option>
+                    <option value="chrome2">chrome2</option>
+                </select>
+            </div>
 
-<script src="options.js"></script>
+            <button type="button" id="save" class="save-button">Save Settings</button>
+            
+            <div id="status" class="status" style="display: none;"></div>
+        </form>
+
+        <div class="help-text">
+            <h3>How it works</h3>
+            <p>BroTab allows you to control your browser tabs from the command line. Choose the instance identifier that matches your command-line configuration to ensure proper communication between the extension and the BroTab CLI tool.</p>
+        </div>
+    </div>
+
+    <script src="options.js"></script>
 </body>
 </html>
