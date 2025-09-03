@@ -197,8 +197,14 @@ def move_tab(args):
     try:
         # Execute the move command
         result = target_client.move_tabs(move_commands)
+        
+        # Check if the result indicates an error
+        if result and result.startswith('ERROR:'):
+            print(f"Move failed: {result}")
+            return 1
+        
         print(f"Successfully moved tab {args.tab_id} to window {args.window_id} at position {args.index}")
-        if result:
+        if result and result != 'OK':
             print(f"Server response: {result}")
         return 0
     except Exception as e:

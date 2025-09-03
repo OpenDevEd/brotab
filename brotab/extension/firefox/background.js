@@ -81,11 +81,13 @@ class FirefoxTabs extends BrowserTabs {
     );
   }
 
-  move(tabId, moveOptions, onSuccess) {
+  move(tabId, moveOptions, onSuccess, onError) {
     this._browser.tabs.move(tabId, moveOptions).then(
       onSuccess,
-      // (tab) => console.log(`Moved: ${tab}`),
-      (error) => console.log(`Error moving tab: ${error}`)
+      (error) => {
+        console.log(`Error moving tab: ${error}`);
+        onError(error);
+      }
     );
   }
 
@@ -336,8 +338,23 @@ function moveTabs(move_triplets) {
   // we request a move of a single tab and when it happens, we call ourselves
   // again with the remaining tabs (first omitted)
   const [tabId, windowId, index] = move_triplets[0];
-  browserTabs.move(tabId, {index: index, windowId: windowId},
-    (tab) => moveTabs(move_triplets.slice(1))
+  
+  // Convert strings to integers as browser API expects integers
+  const tabIdInt = parseInt(tabId);
+  const windowIdInt = parseInt(windowId);
+  const indexInt = parseInt(index);
+  
+  console.log(`Moving tab ${tabIdInt} to window ${windowIdInt} at index ${indexInt}`);
+  
+  browserTabs.move(tabIdInt, {index: indexInt, windowId: windowIdInt},
+    (tab) => {
+      console.log(`Successfully moved tab ${tabIdInt}`);
+      moveTabs(move_triplets.slice(1));
+    },
+    (error) => {
+      console.error(`Error moving tab ${tabIdInt}:`, error);
+      port.postMessage(`ERROR: ${error.message || error}`);
+    }
   );
 }
 

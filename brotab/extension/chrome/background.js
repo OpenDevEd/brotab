@@ -167,8 +167,14 @@ class ChromeTabs extends BrowserTabs {
     this._browser.tabs.remove(tab_ids, onSuccess);
   }
 
-  move(tabId, moveOptions, onSuccess) {
-    this._browser.tabs.move(tabId, moveOptions, onSuccess);
+  move(tabId, moveOptions, onSuccess, onError) {
+    this._browser.tabs.move(tabId, moveOptions, (tab) => {
+      if (chrome.runtime.lastError) {
+        onError(chrome.runtime.lastError);
+      } else {
+        onSuccess(tab);
+      }
+    });
   }
 
   update(tabId, options, onSuccess, onError) {
@@ -361,8 +367,23 @@ function moveTabs(move_triplets) {
   // we request a move of a single tab and when it happens, we call ourselves
   // again with the remaining tabs (first omitted)
   const [tabId, windowId, index] = move_triplets[0];
-  browserTabs.move(tabId, {index: index, windowId: windowId},
-    (tab) => moveTabs(move_triplets.slice(1))
+  
+  // Convert strings to integers as Chrome API expects integers
+  const tabIdInt = parseInt(tabId);
+  const windowIdInt = parseInt(windowId);
+  const indexInt = parseInt(index);
+  
+  console.log(`Moving tab ${tabIdInt} to window ${windowIdInt} at index ${indexInt}`);
+  
+  browserTabs.move(tabIdInt, {index: indexInt, windowId: windowIdInt},
+    (tab) => {
+      console.log(`Successfully moved tab ${tabIdInt}`);
+      moveTabs(move_triplets.slice(1));
+    },
+    (error) => {
+      console.error(`Error moving tab ${tabIdInt}:`, error);
+      port.postMessage(`ERROR: ${error.message || error}`);
+    }
   );
 }
 

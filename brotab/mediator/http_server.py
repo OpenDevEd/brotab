@@ -106,7 +106,15 @@ class MediatorHttpServer:
         return '\n'.join(tabs)
 
     def move_tabs(self, move_triplets):
-        return self.remote_api.move_tabs(unquote_plus(move_triplets))
+        try:
+            result = self.remote_api.move_tabs(unquote_plus(move_triplets))
+            if result and result.startswith('ERROR:'):
+                mediator_logger.error('Move tabs failed: %s', result)
+                return result
+            return result
+        except Exception as e:
+            mediator_logger.exception('Exception in move_tabs: %s', e)
+            return f'ERROR: {str(e)}'
 
     def open_urls(self, window_id=None):
         urls = request.files.get('urls')
