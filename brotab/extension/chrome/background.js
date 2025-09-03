@@ -168,13 +168,11 @@ class ChromeTabs extends BrowserTabs {
   }
 
   move(tabId, moveOptions, onSuccess, onError) {
-    this._browser.tabs.move(tabId, moveOptions, (tab) => {
-      if (chrome.runtime.lastError) {
-        onError(chrome.runtime.lastError);
-      } else {
-        onSuccess(tab);
-      }
-    });
+    try {
+      this._browser.tabs.move(tabId, moveOptions, onSuccess);
+    } catch (error) {
+      onError(error);
+    }
   }
 
   update(tabId, options, onSuccess, onError) {
@@ -379,10 +377,6 @@ function moveTabs(move_triplets) {
     (tab) => {
       console.log(`Successfully moved tab ${tabIdInt}`);
       moveTabs(move_triplets.slice(1));
-    },
-    (error) => {
-      console.error(`Error moving tab ${tabIdInt}:`, error);
-      port.postMessage(`ERROR: ${error.message || error}`);
     }
   );
 }
