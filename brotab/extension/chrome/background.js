@@ -254,13 +254,27 @@ function listTabsOnSuccess(tabs) {
   var lines = [];
   // Make sure tabs are sorted by their index within a window
   tabs.sort(compareWindowIdTabId);
-  for (let tab of tabs) {
-    var line = + tab.windowId + "." + tab.id + "\t" + tab.title + "\t" + tab.url;
-    console.log(line);
-    lines.push(line);
-  }
-  // lines = lines.sort(naturalCompare);
-  port.postMessage(lines);
+  
+  // Get all group information first
+  chrome.tabGroups.query({}, function(groups) {
+    var groupMap = {};
+    groups.forEach(group => {
+      groupMap[group.id] = group;
+    });
+    
+    for (let tab of tabs) {
+      var groupInfo = "";
+      if (tab.groupId && tab.groupId !== -1 && groupMap[tab.groupId]) {
+        var group = groupMap[tab.groupId];
+        groupInfo = `\t[GROUP:${group.title || 'Untitled'}:${group.color}]`;
+      }
+      var line = tab.windowId + "." + tab.id + "\t" + tab.title + "\t" + tab.url + groupInfo;
+      console.log(line);
+      lines.push(line);
+    }
+    // lines = lines.sort(naturalCompare);
+    port.postMessage(lines);
+  });
 }
 
 function listTabs() {
@@ -269,9 +283,25 @@ function listTabs() {
 
 function queryTabsOnSuccess(tabs) {
   tabs.sort(compareWindowIdTabId);
-  let lines = tabs.map(tab => `${tab.windowId}.${tab.id}\t${tab.title}\t${tab.url}`)
-  console.log(lines);
-  port.postMessage(lines);
+  
+  // Get all group information first
+  chrome.tabGroups.query({}, function(groups) {
+    var groupMap = {};
+    groups.forEach(group => {
+      groupMap[group.id] = group;
+    });
+    
+    let lines = tabs.map(tab => {
+      var groupInfo = "";
+      if (tab.groupId && tab.groupId !== -1 && groupMap[tab.groupId]) {
+        var group = groupMap[tab.groupId];
+        groupInfo = `\t[GROUP:${group.title || 'Untitled'}:${group.color}]`;
+      }
+      return `${tab.windowId}.${tab.id}\t${tab.title}\t${tab.url}${groupInfo}`;
+    });
+    console.log(lines);
+    port.postMessage(lines);
+  });
 }
 
 function queryTabsOnFailure(error) {
@@ -555,6 +585,74 @@ function getBrowserName() {
   port.postMessage(name);
 }
 
+// Tab Groups API functions
+function listTabGroups() {
+  chrome.tabGroups.query({}, function(groups) {
+    var lines = [];
+    for (let group of groups) {
+      var line = group.id + "\t" + (group.title || 'Untitled') + "\t" + group.color + "\t" + group.windowId + "\t" + (group.collapsed ? 'collapsed' : 'expanded');
+      console.log(line);
+      lines.push(line);
+    }
+    port.postMessage(lines);
+  });
+}
+
+function queryTabGroups(query_info) {
+  try {
+    let query = atob(query_info);
+    query = JSON.parse(query);
+    
+    chrome.tabGroups.query(query, function(groups) {
+      var lines = [];
+      for (let group of groups) {
+        var line = group.id + "\t" + (group.title || 'Untitled') + "\t" + group.color + "\t" + group.windowId + "\t" + (group.collapsed ? 'collapsed' : 'expanded');
+        lines.push(line);
+      }
+      console.log(lines);
+      port.postMessage(lines);
+    });
+  } catch(error) {
+    console.error(error);
+    port.postMessage([]);
+  }
+}
+
+function createTabGroup(tabIds, groupOptions) {
+  chrome.tabs.group({tabIds: tabIds}, function(groupId) {
+    if (groupOptions && (groupOptions.title || groupOptions.color)) {
+      chrome.tabGroups.update(groupId, groupOptions, function(group) {
+        console.log(`Created and updated group: ${groupId}`);
+        port.postMessage([groupId]);
+      });
+    } else {
+      console.log(`Created group: ${groupId}`);
+      port.postMessage([groupId]);
+    }
+  });
+}
+
+function updateTabGroup(groupId, groupOptions) {
+  chrome.tabGroups.update(groupId, groupOptions, function(group) {
+    console.log(`Updated group: ${groupId}`);
+    port.postMessage([groupId]);
+  });
+}
+
+function ungroupTabs(tabIds) {
+  chrome.tabs.ungroup(tabIds, function() {
+    console.log(`Ungrouped tabs: ${tabIds}`);
+    port.postMessage('OK');
+  });
+}
+
+function moveTabGroup(groupId, moveOptions) {
+  chrome.tabGroups.move(groupId, moveOptions, function(group) {
+    console.log(`Moved group: ${groupId}`);
+    port.postMessage([groupId]);
+  });
+}
+
 /*
 Listen for messages from the app.
 */
@@ -624,6 +722,37 @@ port.onMessage.addListener((command) => {
   else if (command['name'] == 'get_browser') {
     console.log('Getting browser name');
     getBrowserName();
+  }
+
+  // Tab Groups API handlers
+  else if (command['name'] == 'list_tab_groups') {
+    console.log('Listing tab groups...');
+    listTabGroups();
+  }
+
+  else if (command['name'] == 'query_tab_groups') {
+    console.log('Querying tab groups...');
+    queryTabGroups(command['query_info']);
+  }
+
+  else if (command['name'] == 'create_tab_group') {
+    console.log('Creating tab group:', command['tab_ids'], command['group_options']);
+    createTabGroup(command['tab_ids'], command['group_options']);
+  }
+
+  else if (command['name'] == 'update_tab_group') {
+    console.log('Updating tab group:', command['group_id'], command['group_options']);
+    updateTabGroup(command['group_id'], command['group_options']);
+  }
+
+  else if (command['name'] == 'ungroup_tabs') {
+    console.log('Ungrouping tabs:', command['tab_ids']);
+    ungroupTabs(command['tab_ids']);
+  }
+
+  else if (command['name'] == 'move_tab_group') {
+    console.log('Moving tab group:', command['group_id'], command['move_options']);
+    moveTabGroup(command['group_id'], command['move_options']);
   }
   
   // Add handler for heartbeat message if needed
