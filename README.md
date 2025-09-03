@@ -12,18 +12,21 @@ Control your browser's tabs from the terminal.
 
 ```txt
 No command has been specified
-usage: bt [-h] {move,list,close,activate,search,open,words,text,html,dup,windows,clients} ...
+usage: bt [-h] {move,movetab,list,close,activate,search,open,words,text,html,dup,windows,clients} ...
 
 bt (brotab = Browser Tabs) is a command-line tool that helps you manage browser tabs. It can
 help you list, close, reorder, open and activate your tabs.
 
 positional arguments:
-  {move,list,close,activate,active,search,index,open,words,text,html,dup,windows,clients,install}
+  {move,movetab,list,close,activate,active,search,index,open,words,text,html,dup,windows,clients,install}
     move                move tabs around. This command lists available tabs and runs
                         the editor. In the editor you can 1) reorder tabs -- tabs
                         will be moved in the browser 2) delete tabs -- tabs will be
                         closed 3) change window ID of the tabs -- tabs will be moved
                         to specified windows
+    movetab             move a specific tab to a different window and position.
+                        Usage: bt movetab <tab_id> <window_id> <index>
+                        Example: bt movetab 456 1 0
     list                list available tabs. The command will request all available
                         clients (browser plugins, mediators), and will display
                         browser tabs in the following format:

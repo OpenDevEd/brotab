@@ -135,6 +135,78 @@ def move_tabs(args):
     api.move_tabs([])
 
 
+def move_tab(args):
+    """
+    Move a specific tab to a different window and position.
+    Usage: bt movetab <tab_id> <window_id> <index>
+    """
+    brotab_logger.info('Moving tab %s to window %s at position %s', 
+                      args.tab_id, args.window_id, args.index)
+    
+    # Get all available clients
+    clients = create_clients(args.target_hosts)
+    if not clients:
+        print("Error: No browser clients found. Make sure browsers are running with brotab extensions.")
+        return 1
+    
+    # Find which client has the tab
+    api = MultipleMediatorsAPI(clients)
+    all_tabs = api.list_tabs([], print_error=True)
+    
+    # Look for the tab in the format: prefix.window_id.tab_id
+    target_tab_line = None
+    target_prefix = None
+    
+    for tab_line in all_tabs:
+        parts = tab_line.split('\t')
+        if len(parts) >= 1:
+            tab_id_part = parts[0]  # format: prefix.window_id.tab_id
+            tab_id_components = tab_id_part.split('.')
+            if len(tab_id_components) >= 3:
+                prefix, window_id, tab_id = tab_id_components[0], tab_id_components[1], tab_id_components[2]
+                if tab_id == args.tab_id:
+                    target_tab_line = tab_line
+                    target_prefix = prefix
+                    break
+    
+    if not target_tab_line:
+        print(f"Error: Tab with ID {args.tab_id} not found.")
+        print("Available tabs:")
+        for tab_line in all_tabs:
+            parts = tab_line.split('\t')
+            if len(parts) >= 1:
+                print(f"  {parts[0]}")
+        return 1
+    
+    # Find the client with the matching prefix
+    target_client = None
+    for client in clients:
+        if client._prefix == f"{target_prefix}.":
+            target_client = client
+            break
+    
+    if not target_client:
+        print(f"Error: Could not find client for prefix {target_prefix}")
+        return 1
+    
+    # Create the move command
+    move_commands = [(int(args.tab_id), args.window_id, args.index)]
+    current_window = target_tab_line.split('\t')[0].split('.')[1]
+    print(f"Moving tab {args.tab_id} from window {current_window} to window {args.window_id} at position {args.index}")
+    
+    try:
+        # Execute the move command
+        result = target_client.move_tabs(move_commands)
+        print(f"Successfully moved tab {args.tab_id} to window {args.window_id} at position {args.index}")
+        if result:
+            print(f"Server response: {result}")
+        return 0
+    except Exception as e:
+        print(f"Error moving tab: {e}")
+        print(f"Make sure the tab ID {args.tab_id} exists and window {args.window_id} is valid.")
+        return 1
+
+
 def list_tabs(args):
     """
     Use this to show duplicates:
@@ -454,6 +526,22 @@ def parse_args(args):
         specified windows
         ''')
     parser_move_tabs.set_defaults(func=move_tabs)
+
+    parser_movetab = subparsers.add_parser(
+        'movetab',
+        help='''
+        move a specific tab to a different window and position.
+        Usage: bt movetab <tab_id> <window_id> <index>
+        Example: bt movetab 456 1 0
+        This will move tab 456 to window 1 at position 0.
+        ''')
+    parser_movetab.set_defaults(func=move_tab)
+    parser_movetab.add_argument('tab_id', type=str,
+                               help='Tab ID to move (e.g., 456)')
+    parser_movetab.add_argument('window_id', type=int,
+                               help='Target window ID')
+    parser_movetab.add_argument('index', type=int,
+                               help='Target position/index in the window')
 
     parser_list_tabs = subparsers.add_parser(
         'list',
