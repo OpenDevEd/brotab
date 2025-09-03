@@ -36,4 +36,7 @@ switch_to_dev:
 switch_to_prod:
 	echo "Switching to PROD"
 
-.PHONY: reset switch_to_dev switch_to_prod
+package-extension:
+	cd brotab/extension && ./package_extension.sh
+
+.PHONY: reset switch_to_dev switch_to_prod package-extension
