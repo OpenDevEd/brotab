@@ -268,7 +268,8 @@ function listTabsOnSuccess(tabs) {
         var group = groupMap[tab.groupId];
         groupInfo = `\t[GROUP:${group.title || 'Untitled'}:${group.color}]`;
       }
-      var line = tab.windowId + "." + tab.id + "\t" + tab.title + "\t" + tab.url + groupInfo;
+      var pinnedInfo = tab.pinned ? "\t[PINNED]" : "";
+      var line = tab.windowId + "." + tab.id + "\t" + tab.title + "\t" + tab.url + pinnedInfo + groupInfo;
       console.log(line);
       lines.push(line);
     }
@@ -297,7 +298,8 @@ function queryTabsOnSuccess(tabs) {
         var group = groupMap[tab.groupId];
         groupInfo = `\t[GROUP:${group.title || 'Untitled'}:${group.color}]`;
       }
-      return `${tab.windowId}.${tab.id}\t${tab.title}\t${tab.url}${groupInfo}`;
+      var pinnedInfo = tab.pinned ? "\t[PINNED]" : "";
+      return `${tab.windowId}.${tab.id}\t${tab.title}\t${tab.url}${pinnedInfo}${groupInfo}`;
     });
     console.log(lines);
     port.postMessage(lines);

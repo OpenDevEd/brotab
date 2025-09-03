@@ -257,7 +257,8 @@ function listTabsOnSuccess(tabs) {
   // Make sure tabs are sorted by their index within a window
   tabs.sort(compareWindowIdTabId);
   for (let tab of tabs) {
-    var line = + tab.windowId + "." + tab.id + "\t" + tab.title + "\t" + tab.url;
+    var pinnedInfo = tab.pinned ? "\t[PINNED]" : "";
+    var line = tab.windowId + "." + tab.id + "\t" + tab.title + "\t" + tab.url + pinnedInfo;
     console.log(line);
     lines.push(line);
   }
@@ -271,7 +272,10 @@ function listTabs() {
 
 function queryTabsOnSuccess(tabs) {
   tabs.sort(compareWindowIdTabId);
-  let lines = tabs.map(tab => `${tab.windowId}.${tab.id}\t${tab.title}\t${tab.url}`)
+  let lines = tabs.map(tab => {
+    var pinnedInfo = tab.pinned ? "\t[PINNED]" : "";
+    return `${tab.windowId}.${tab.id}\t${tab.title}\t${tab.url}${pinnedInfo}`;
+  })
   console.log(lines);
   port.postMessage(lines);
 }
