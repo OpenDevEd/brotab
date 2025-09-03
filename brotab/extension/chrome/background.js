@@ -168,11 +168,13 @@ class ChromeTabs extends BrowserTabs {
   }
 
   move(tabId, moveOptions, onSuccess, onError) {
-    try {
-      this._browser.tabs.move(tabId, moveOptions, onSuccess);
-    } catch (error) {
-      onError(error);
-    }
+    this._browser.tabs.move(tabId, moveOptions, (tab) => {
+      if (chrome.runtime.lastError) {
+        onError(chrome.runtime.lastError);
+      } else {
+        onSuccess(tab);
+      }
+    });
   }
 
   update(tabId, options, onSuccess, onError) {
