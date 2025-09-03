@@ -209,7 +209,33 @@ def move_tab(args):
         return 0
     except Exception as e:
         print(f"Error moving tab: {e}")
-        print(f"Make sure the tab ID {args.tab_id} exists and window {args.window_id} is valid.")
+        
+        # Try to check if tab and window exist (but don't fail if we can't)
+        try:
+            all_tabs_list = api.list_tabs([])
+            tab_exists = any(args.tab_id in line for line in all_tabs_list)
+            window_exists = any(f".{args.window_id}." in line for line in all_tabs_list)
+            
+            if not tab_exists:
+                print(f"✗ Tab ID {args.tab_id} does not exist")
+            else:
+                print(f"✓ Tab ID {args.tab_id} exists")
+                
+            if not window_exists:
+                print(f"✗ Window ID {args.window_id} does not exist")
+            else:
+                print(f"✓ Window ID {args.window_id} exists")
+                
+            if tab_exists and window_exists:
+                print("Both tab and window exist. The error may be due to:")
+                print("  - Browser extension issues")
+                print("  - Permission problems") 
+                print("  - Invalid move operation (e.g., moving to same position)")
+                print("  - Browser API limitations")
+        except Exception as list_error:
+            print(f"Could not verify tab/window existence: {list_error}")
+            print("The error may be due to browser extension or mediator issues.")
+        
         return 1
 
 

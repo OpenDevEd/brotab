@@ -377,6 +377,10 @@ function moveTabs(move_triplets) {
     (tab) => {
       console.log(`Successfully moved tab ${tabIdInt}`);
       moveTabs(move_triplets.slice(1));
+    },
+    (error) => {
+      console.error(`Error moving tab ${tabIdInt}:`, error);
+      port.postMessage(`ERROR: ${error.message || error}`);
     }
   );
 }
