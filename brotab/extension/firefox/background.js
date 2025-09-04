@@ -585,6 +585,13 @@ function getBrowserName() {
   port.postMessage(name);
 }
 
+function getVersion() {
+  const manifest = browser.runtime.getManifest();
+  const version = manifest.version;
+  console.log(`Extension version: ${version}`);
+  port.postMessage(version);
+}
+
 /*
 Listen for messages from the app.
 */
@@ -654,6 +661,11 @@ port.onMessage.addListener((command) => {
   else if (command['name'] == 'get_browser') {
     console.log('Getting browser name');
     getBrowserName();
+  }
+
+  else if (command['name'] == 'get_version') {
+    console.log('Getting extension version');
+    getVersion();
   }
 });
 

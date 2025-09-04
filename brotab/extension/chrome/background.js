@@ -682,6 +682,13 @@ function moveTabGroup(groupId, moveOptions) {
   });
 }
 
+function getVersion() {
+  const manifest = chrome.runtime.getManifest();
+  const version = manifest.version;
+  console.log(`Extension version: ${version}`);
+  port.postMessage(version);
+}
+
 /*
 Listen for messages from the app.
 */
@@ -782,6 +789,12 @@ port.onMessage.addListener((command) => {
   else if (command['name'] == 'move_tab_group') {
     console.log('Moving tab group:', command['group_id'], command['move_options']);
     moveTabGroup(command['group_id'], command['move_options']);
+  }
+  
+  // Add handler for version request
+  else if (command['name'] == 'get_version') {
+    console.log('Getting extension version');
+    getVersion();
   }
   
   // Add handler for heartbeat message if needed

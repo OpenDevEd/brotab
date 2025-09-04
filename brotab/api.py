@@ -146,6 +146,14 @@ class SingleMediatorAPI(object):
             logger.info('_get_browser failed: %s', e)
         return '<ERROR>'
 
+    def get_version(self):
+        """Get extension version from the mediator."""
+        try:
+            return self._get('/get_version')
+        except (URLError, HTTPError, socket.timeout, RemoteDisconnected, ConnectionResetError) as e:
+            logger.info('_get_version failed: %s', e)
+        return '<ERROR>'
+
     def close_tabs(self, args):
         tabs = ','.join(tab_id for _prefix, _window_id,
                                    tab_id in self._split_tabs(args))
@@ -466,3 +474,15 @@ class MultipleMediatorsAPI(object):
             tabs.extend(self._get_text_or_html(api, api.get_html, args,
                                                delimiter_regex, replace_with))
         return tabs
+
+    def get_versions(self):
+        """Get versions from all connected extensions."""
+        versions = {}
+        for api in self.ready_apis:
+            try:
+                version = api.get_version()
+                versions[api._prefix] = version
+            except Exception as e:
+                logger.info('get_version failed for %s: %s', api._prefix, e)
+                versions[api._prefix] = '<ERROR>'
+        return versions

@@ -186,6 +186,10 @@ class MediatorHttpServer:
         mediator_logger.info('getting browser name')
         return self.remote_api.get_browser()
 
+    def get_version(self):
+        mediator_logger.info('getting extension version')
+        return self.remote_api.get_version()
+
     def echo(self):
         title = request.args.get('title', 'title')
         body = request.args.get('body', 'body')

@@ -475,6 +475,34 @@ def show_clients(args):
         print(client)
 
 
+def show_version(args):
+    from brotab.__version__ import __version__
+    
+    print(f"bt tool version: {__version__}")
+    
+    try:
+        api = MultipleMediatorsAPI(create_clients(args.target_hosts))
+        versions = api.get_versions()
+        
+        if versions:
+            print("Extension versions:")
+            for prefix, version in versions.items():
+                browser = "unknown"
+                try:
+                    # Get browser name for this client
+                    client_api = api._get_api_by_prefix(prefix)
+                    browser = client_api.get_browser()
+                except:
+                    pass
+                print(f"  {prefix}. {browser}: {version}")
+        else:
+            print("No browser extensions connected")
+            
+    except Exception as e:
+        print(f"Could not get extension versions: {e}")
+        print("Make sure browsers with BroTab extensions are running")
+
+
 def install_mediator(args):
     brotab_logger.info('Installing mediators')
     bt_mediator_path = which('bt_mediator')
@@ -882,6 +910,13 @@ def parse_args(args):
         address (host:port), native app PIDs, and browser names
         ''')
     parser_show_clients.set_defaults(func=show_clients)
+
+    parser_version = subparsers.add_parser(
+        'version',
+        help='''
+        show version information for bt tool and browser extensions
+        ''')
+    parser_version.set_defaults(func=show_version)
 
     parser_install_mediator = subparsers.add_parser(
         'install',

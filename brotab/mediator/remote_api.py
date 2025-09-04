@@ -142,6 +142,12 @@ class BrowserRemoteAPI:
         self._transport.send(command)
         return self._transport.recv()
 
+    def get_version(self) -> str:
+        mediator_logger.info('getting extension version')
+        command = {'name': 'get_version'}
+        self._transport.send(command)
+        return self._transport.recv()
+
 
 def default_remote_api(transport: Transport) -> BrowserRemoteAPI:
     return BrowserRemoteAPI(transport)
