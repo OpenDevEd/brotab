@@ -179,13 +179,112 @@ main() {
                 shift
                 ;;
             -h|--help)
-                echo "Usage: $0 [OPTIONS]"
-                echo ""
-                echo "Options:"
-                echo "  --skip-mediator    Skip mediator installation"
-                echo "  --dev, --development  Development installation (install from current directory)"
-                echo "  -h, --help        Show this help message"
-                echo ""
+                cat << EOF
+BroTab Installation Script
+==========================
+
+DESCRIPTION:
+    This script provides a complete automated installation of BroTab, a command-line
+    tool for controlling browser tabs from the terminal. It handles package installation,
+    dependency validation, native messaging configuration, and provides comprehensive
+    setup guidance.
+
+USAGE:
+    $0 [OPTIONS]
+
+OPTIONS:
+    --skip-mediator
+        Skip the installation of native messaging configuration. Use this if you want
+        to install only the Python package without setting up browser communication.
+        You can run 'bt install' manually later to configure native messaging.
+
+    --dev, --development
+        Install BroTab in development mode from the current directory instead of from
+        PyPI. This is useful for developers who want to install from a local git clone.
+        Uses 'pip install -e .' for editable installation.
+
+    -h, --help
+        Show this detailed help message and exit.
+
+WHAT THIS SCRIPT DOES:
+    1. System Validation:
+       - Checks for Python 3 installation and reports version
+       - Validates pip/pip3 availability and reports version
+       - Provides clear error messages if requirements are missing
+
+    2. Package Installation:
+       - Installs BroTab Python package via pip
+       - Handles both PyPI and development installations
+       - Manages dependencies automatically
+
+    3. Native Messaging Setup (unless --skip-mediator):
+       - Configures browser communication via 'bt install'
+       - Sets up native messaging manifests for:
+         * Firefox (~/.mozilla/native-messaging-hosts/)
+         * Chrome (~/.config/google-chrome/NativeMessagingHosts/)
+         * Chromium (~/.config/chromium/NativeMessagingHosts/)
+         * Brave (~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/)
+
+    4. Browser Extension Detection:
+       - Scans for existing browser extension directories
+       - Reports found Chrome/Chromium and Firefox installations
+       - Provides guidance for extension installation
+
+    5. Post-Installation Guidance:
+       - Shows current version information
+       - Provides step-by-step next steps
+       - Lists browser extension installation paths
+       - Offers troubleshooting resources
+
+EXAMPLES:
+    # Standard installation (recommended for most users)
+    $0
+
+    # Development installation from git clone
+    git clone https://github.com/balta2ar/brotab.git
+    cd brotab
+    $0 --dev
+
+    # Package-only installation (manual mediator setup later)
+    $0 --skip-mediator
+
+    # Remote installation via curl
+    curl -sSL https://raw.githubusercontent.com/balta2ar/brotab/master/brotab_install.sh | bash
+
+REQUIREMENTS:
+    - Python 3.6 or higher
+    - pip (Python package manager)
+    - Internet connection for PyPI installation
+    - Browser(s) for extension installation:
+      * Chrome/Chromium with developer mode enabled
+      * Firefox with developer mode enabled
+
+BROWSER EXTENSION INSTALLATION:
+    After running this script, you need to manually install browser extensions:
+
+    Chrome/Chromium:
+    1. Open chrome://extensions/
+    2. Enable "Developer mode" (toggle in top-right)
+    3. Click "Load unpacked"
+    4. Select the Chrome extension directory shown in script output
+
+    Firefox:
+    1. Open about:debugging
+    2. Click "This Firefox"
+    3. Click "Load Temporary Add-on"
+    4. Select manifest.json from Firefox extension directory shown in script output
+
+TROUBLESHOOTING:
+    - If 'bt' command not found: Check if ~/.local/bin is in your PATH
+    - If mediator connection fails: Restart browser after installation
+    - If extension won't load: Check browser console for error messages
+    - For more help: https://github.com/balta2ar/brotab/issues
+
+VERSION INFORMATION:
+    This script installs the latest version of BroTab. After installation,
+    run 'bt version' to see both tool and extension versions.
+
+EOF
                 exit 0
                 ;;
             *)
