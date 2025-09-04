@@ -6,11 +6,11 @@ This script manages version numbers for both the bt tool and browser extensions.
 It keeps versions synchronized across all components and creates git tags.
 
 Usage:
-    python version_manager.py patch      # Increment patch (1.5.5 -> 1.5.6)
-    python version_manager.py minor      # Increment minor (1.5.5 -> 1.6.0)
-    python version_manager.py major      # Increment major (1.5.5 -> 2.0.0)
-    python version_manager.py rc         # Increment release candidate (1.5.5 -> 1.5.5rc1, 1.5.5rc1 -> 1.5.5rc2)
-    python version_manager.py set 1.5.7  # Set specific version
+    python brotab_version_manager.py patch      # Increment patch (1.5.5 -> 1.5.6)
+    python brotab_version_manager.py minor      # Increment minor (1.5.5 -> 1.6.0)
+    python brotab_version_manager.py major      # Increment major (1.5.5 -> 2.0.0)
+    python brotab_version_manager.py rc         # Increment release candidate (1.5.5 -> 1.5.5rc1, 1.5.5rc1 -> 1.5.5rc2)
+    python brotab_version_manager.py set 1.5.7  # Set specific version
 """
 
 import argparse
@@ -241,7 +241,7 @@ def main():
         
         if args.action == 'rc':
             print("Note: Release candidate versions don't create git tags automatically.")
-            print(f"Use 'python version_manager.py patch/minor/major' to create the next release.")
+            print(f"Use 'python brotab_version_manager.py patch/minor/major' to create the next release.")
         
     except Exception as e:
         print(f"Error: {e}")
