@@ -3,6 +3,8 @@
 # Brotab Extension Packaging Script
 # This script creates distribution packages for the Brotab Chrome extension
 
+cd brotab/extension/
+
 set -e  # Exit on any error
 
 # Colors for output
@@ -235,3 +237,5 @@ echo -e "  • ${GREEN}Chrome Web Store${NC}: Use CRX and PEM files"
 echo -e "  • ${GREEN}Direct Distribution${NC}: Share ZIP with README"
 echo ""
 echo -e "${YELLOW}💡 Tip: The ZIP file is the most user-friendly option for distribution.${NC}"
+
+open dist
