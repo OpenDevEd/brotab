@@ -306,6 +306,112 @@ def query_tabs(args):
         print(tab)
 
 
+def list_tab_groups(args):
+    brotab_logger.info('Listing tab groups: %s', args)
+    api = MultipleMediatorsAPI(create_clients(args.target_hosts))
+    for group in api.list_tab_groups():
+        print(group)
+
+
+def query_tab_groups(args):
+    brotab_logger.info('Querying tab groups: %s', args)
+    d = vars(args)
+    queryInfo = {k: v for k, v in d.items()
+                 if v is not None and k not in ['func', 'target_hosts']}
+    
+    # Convert query to JSON string for the API
+    query_info = dumps(queryInfo)
+    api = MultipleMediatorsAPI(create_clients(args.target_hosts))
+    for group in api.query_tab_groups(query_info):
+        print(group)
+
+
+def tab_groups_json(args):
+    brotab_logger.info('Getting tab groups JSON: %s', args)
+    api = MultipleMediatorsAPI(create_clients(args.target_hosts))
+    
+    # Get all tab groups
+    groups = api.list_tab_groups()
+    
+    # Get all tabs
+    tabs = api.list_tabs([])
+    
+    # Parse groups and tabs
+    groups_data = []
+    tabs_data = {}
+    
+    # Parse tab groups
+    for group_line in groups:
+        parts = group_line.split('\t')
+        if len(parts) >= 5:
+            group_id = parts[0]
+            title = parts[1]
+            color = parts[2]
+            window_id = parts[3]
+            state = parts[4]
+            
+            groups_data.append({
+                'id': group_id,
+                'title': title,
+                'color': color,
+                'windowId': int(window_id),
+                'state': state,
+                'tabs': []
+            })
+    
+    # Parse tabs and associate with groups
+    for tab_line in tabs:
+        parts = tab_line.split('\t')
+        if len(parts) >= 3:
+            tab_id = parts[0]
+            title = parts[1]
+            url = parts[2]
+            
+            # Extract group info if present
+            group_id = None
+            if len(parts) > 3:
+                for part in parts[3:]:
+                    if part.startswith('[GROUP:'):
+                        # Extract group info from [GROUP:title:color] format
+                        group_info = part[7:-1]  # Remove [GROUP: and ]
+                        group_parts = group_info.split(':')
+                        if len(group_parts) >= 2:
+                            group_title = group_parts[0]
+                            group_color = group_parts[1]
+                            # Find matching group by title and color
+                            for group in groups_data:
+                                if group['title'] == group_title and group['color'] == group_color:
+                                    group_id = group['id']
+                                    break
+            
+            tab_data = {
+                'id': tab_id,
+                'title': title,
+                'url': url,
+                'groupId': group_id
+            }
+            
+            if group_id:
+                # Add tab to the appropriate group
+                for group in groups_data:
+                    if group['id'] == group_id:
+                        group['tabs'].append(tab_data)
+                        break
+            else:
+                # Store ungrouped tabs
+                if 'ungrouped' not in tabs_data:
+                    tabs_data['ungrouped'] = []
+                tabs_data['ungrouped'].append(tab_data)
+    
+    # Create final JSON structure
+    result = {
+        'groups': groups_data,
+        'ungrouped_tabs': tabs_data.get('ungrouped', [])
+    }
+    
+    print(dumps(result, indent=2))
+
+
 def index_tabs(args):
     if args.tsv is None:
         args.tsv = in_temp_dir('tabs.tsv')
@@ -928,6 +1034,40 @@ def parse_args(args):
                                          help='install testing version of '
                                               'manifest for chromium')
     parser_install_mediator.set_defaults(func=install_mediator)
+
+    parser_list_tab_groups = subparsers.add_parser(
+        'list-groups',
+        help='''
+        list all tab groups. The command will request all available clients
+        (browser plugins, mediators), and will display tab groups in the
+        following format:
+        "groupId<Tab>title<Tab>color<Tab>windowId<Tab>state"
+        ''')
+    parser_list_tab_groups.set_defaults(func=list_tab_groups)
+
+    parser_query_tab_groups = subparsers.add_parser(
+        'query-groups',
+        help='Filter tab groups using chrome.tabGroups API.',
+        prefix_chars='-+')
+    parser_query_tab_groups.set_defaults(func=query_tab_groups)
+    parser_query_tab_groups.add_argument('+collapsed', action='store_const', const=True, default=None,
+                                         help='groups are collapsed')
+    parser_query_tab_groups.add_argument('-collapsed', action='store_const', const=False, default=None,
+                                         help='groups are not collapsed')
+    parser_query_tab_groups.add_argument('--color', type=str, default=None,
+                                        help='filter by group color (red, orange, yellow, green, cyan, blue, pink, purple, grey)')
+    parser_query_tab_groups.add_argument('--title', type=str, default=None,
+                                         help='filter by group title')
+    parser_query_tab_groups.add_argument('--window-id', type=int, default=None,
+                                        help='filter by window ID')
+
+    parser_tab_groups_json = subparsers.add_parser(
+        'groups-json',
+        help='''
+        display all tab groups with their tabs in JSON format.
+        Shows groups with their properties and the tabs within each group.
+        ''')
+    parser_tab_groups_json.set_defaults(func=tab_groups_json)
 
     return parser.parse_args(args)
 

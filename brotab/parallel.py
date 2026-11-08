@@ -20,6 +20,7 @@ def call_parallel(functions):
         result = loop.run_until_complete(gather(*tasks))
 
     finally:
-        loop.close()
+        executor.shutdown(wait=True)
+        # Don't close the event loop as it might be reused
 
     return result

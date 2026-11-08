@@ -148,6 +148,18 @@ class BrowserRemoteAPI:
         self._transport.send(command)
         return self._transport.recv()
 
+    def list_tab_groups(self):
+        mediator_logger.info('listing tab groups')
+        command = {'name': 'list_tab_groups'}
+        self._transport.send(command)
+        return self._transport.recv()
+
+    def query_tab_groups(self, query_info: str):
+        mediator_logger.info('querying tab groups: %s', query_info)
+        command = {'name': 'query_tab_groups', 'query_info': query_info}
+        self._transport.send(command)
+        return self._transport.recv()
+
 
 def default_remote_api(transport: Transport) -> BrowserRemoteAPI:
     return BrowserRemoteAPI(transport)

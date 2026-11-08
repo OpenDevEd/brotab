@@ -59,6 +59,8 @@ class MediatorHttpServer:
         self.app.route('/shutdown', methods=['GET'])(self.shutdown)
         self.app.route('/list_tabs', methods=['GET'])(self.list_tabs)
         self.app.route('/query_tabs/<query_info>', methods=['GET'])(self.query_tabs)
+        self.app.route('/list_tab_groups', methods=['GET'])(self.list_tab_groups)
+        self.app.route('/query_tab_groups/<query_info>', methods=['GET'])(self.query_tab_groups)
         self.app.route('/move_tabs/<query_info>', methods=['GET'])(self.move_tabs)
         self.app.route('/open_urls/<int:window_id>', methods=['POST'])(self.open_urls)
         self.app.route('/update_tabs', methods=['POST'])(self.update_tabs)
@@ -74,6 +76,7 @@ class MediatorHttpServer:
         self.app.route('/get_html', methods=['GET'])(self.get_html)
         self.app.route('/get_pid', methods=['GET'])(self.get_pid)
         self.app.route('/get_browser', methods=['GET'])(self.get_browser)
+        self.app.route('/get_version', methods=['GET'])(self.get_version)
         self.app.route('/echo', methods=['GET'])(self.echo)
 
     def error_handler(self, e: Exception):
@@ -104,6 +107,14 @@ class MediatorHttpServer:
     def query_tabs(self, query_info):
         tabs = self.remote_api.query_tabs(query_info)
         return '\n'.join(tabs)
+
+    def list_tab_groups(self):
+        groups = self.remote_api.list_tab_groups()
+        return '\n'.join(groups)
+
+    def query_tab_groups(self, query_info):
+        groups = self.remote_api.query_tab_groups(query_info)
+        return '\n'.join(groups)
 
     def move_tabs(self, move_triplets):
         try:

@@ -214,6 +214,20 @@ class SingleMediatorAPI(object):
             lines.append(line)
         return self.prefix_tabs(lines)
 
+    def list_tab_groups(self):
+        result = self._get('/list_tab_groups')
+        lines = []
+        for line in result.splitlines():
+            lines.append(line)
+        return self.prefix_tabs(lines)
+
+    def query_tab_groups(self, query_info):
+        result = self._get('/query_tab_groups/%s' % encode_query(query_info))
+        lines = []
+        for line in result.splitlines():
+            lines.append(line)
+        return self.prefix_tabs(lines)
+
     def list_tabs_safe(self, args, print_error=False):
         args = args or []
         tabs = []
@@ -228,6 +242,34 @@ class SingleMediatorAPI(object):
             if print_error:
                 print_exc(file=sys.stderr)
         return tabs
+
+    def list_tab_groups_safe(self, print_error=False):
+        groups = []
+        try:
+            groups = self.list_tab_groups()
+        except ValueError as e:
+            print("Cannot decode JSON: %s: %s" % (self, e), file=sys.stderr)
+            if print_error:
+                print_exc(file=sys.stderr)
+        except URLError as e:
+            print("Cannot access API %s: %s" % (self, e), file=sys.stderr)
+            if print_error:
+                print_exc(file=sys.stderr)
+        return groups
+
+    def query_tab_groups_safe(self, query_info, print_error=False):
+        groups = []
+        try:
+            groups = self.query_tab_groups(query_info)
+        except ValueError as e:
+            print("Cannot decode JSON: %s: %s" % (self, e), file=sys.stderr)
+            if print_error:
+                print_exc(file=sys.stderr)
+        except URLError as e:
+            print("Cannot access API %s: %s" % (self, e), file=sys.stderr)
+            if print_error:
+                print_exc(file=sys.stderr)
+        return groups
 
     def move_tabs(self, args):
         logger.info('SENDING MOVE COMMANDS: %s', args)
@@ -486,3 +528,19 @@ class MultipleMediatorsAPI(object):
                 logger.info('get_version failed for %s: %s', api._prefix, e)
                 versions[api._prefix] = '<ERROR>'
         return versions
+
+    def list_tab_groups(self, print_error=False):
+        functions = [partial(api.list_tab_groups_safe, print_error)
+                     for api in self.ready_apis]
+        if not functions:
+            return []
+        groups = sum(call_parallel(functions), [])
+        return groups
+
+    def query_tab_groups(self, query_info, print_error=False):
+        functions = [partial(api.query_tab_groups_safe, query_info, print_error)
+                     for api in self.ready_apis]
+        if not functions:
+            return []
+        groups = sum(call_parallel(functions), [])
+        return groups
