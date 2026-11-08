@@ -35,7 +35,8 @@ class Tab:
 
     @staticmethod
     def from_line(line):
-        ids, title, url = line.split('\t')
+        # Ignore extra annotation columns such as [PINNED] or [GROUP:...]
+        ids, title, url = line.split('\t')[:3]
         prefix, window_id, tab_id = ids.split('.')
         return Tab(prefix, int(window_id), int(tab_id), title, url)
 

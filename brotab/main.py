@@ -249,10 +249,12 @@ def tab_id_from_line(line):
 
 
 def tab_fields_from_line(line):
-    parts = line.split('\t', 2)
+    # Lines are "<id>\t<title>\t<url>", optionally followed by extra
+    # tab-separated annotations such as [PINNED] or [GROUP:title:color].
+    parts = line.split('\t')
     if len(parts) < 3:
         return None
-    return parts
+    return parts[:3]
 
 
 def tab_matches_selector(line, selector):
@@ -404,8 +406,8 @@ def _tab_completion_matches(tab_id, prefix):
 def _complete_tab_lines(prefix, tab_lines):
     matches = {}
     for line in tab_lines:
-        parts = line.split('\t', 2)
-        if len(parts) < 3:
+        parts = tab_fields_from_line(line)
+        if parts is None:
             continue
         tab_id, title, url = parts
         if not _tab_completion_matches(tab_id, prefix):
@@ -442,7 +444,7 @@ def complete_clients(prefix, parsed_args, **_kwargs):
 def complete_windows(prefix, parsed_args, **_kwargs):
     windows = {}
     for line in _list_tabs_for_completion(parsed_args):
-        tab_id, _title, _url = line.split('\t', 2)
+        tab_id = tab_id_from_line(line)
         client_id, window_id, _tab_id = tab_id.split('.')
         key = '%s.%s' % (client_id, window_id)
         windows[key] = windows.get(key, 0) + 1
