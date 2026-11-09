@@ -1,3 +1,4 @@
+import json
 from argparse import Namespace
 from io import StringIO
 from string import ascii_letters
@@ -311,6 +312,22 @@ class TestQueryUpdate(WithMediator):
              'query_info': encode_query('{"pinned": true, "url": ["https://ticket.example.com/*"]}')},
         ]
         assert stdout.getvalue() == 'a.1.2\tTicket\thttps://ticket.example.com/\n'
+
+    def test_query_json_prints_tab_objects(self):
+        self.mediator.transport.received_extend([
+            'mocked',
+            ['1.2\tTicket\thttps://ticket.example.com/\t[PINNED]',
+             '1.3\tOther\thttps://other.example.com/'],
+        ])
+
+        with patch('sys.stdout', new_callable=StringIO) as stdout:
+            self._run_commands(['query', '+pinned', '--json'])
+
+        self._assert_init()
+        assert json.loads(stdout.getvalue()) == [
+            {'id': 'a.1.2', 'title': 'Ticket', 'url': 'https://ticket.example.com/'},
+            {'id': 'a.1.3', 'title': 'Other', 'url': 'https://other.example.com/'},
+        ]
 
     def test_update_sends_only_update_keys(self):
         self.mediator.transport.received_extend([

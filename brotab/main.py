@@ -786,7 +786,14 @@ def query_tabs(args):
     else:
         queryInfo = command_specific_args(args)
     api = MultipleMediatorsAPI(create_clients_from_args(args))
-    for tab in api.query_tabs(queryInfo):
+    tabs = api.query_tabs(queryInfo)
+    if args.json:
+        print_json([
+            {"id": tab_id, "title": title, "url": url}
+            for tab_id, title, url in filter(None, map(tab_fields_from_line, tabs))
+        ])
+        return
+    for tab in tabs:
         print(tab)
 
 
