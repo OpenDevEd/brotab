@@ -20,7 +20,8 @@
     "windows",
     "activeTab",
     "scripting",
-    "alarms"
+    "alarms",
+    "userScripts"
   ],
   "host_permissions": [
     "<all_urls>"

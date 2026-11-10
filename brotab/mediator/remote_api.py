@@ -156,6 +156,16 @@ class BrowserRemoteAPI:
         self._transport.send(command)
         return self._transport.recv()
 
+    def run_js(self, tab_id: int, code: str, world: str = 'USER_SCRIPT'):
+        """
+        Run JavaScript in a tab (Chrome: chrome.userScripts.execute).
+        The extension replies {"result": <value>} or {"error": <message>}.
+        """
+        mediator_logger.info('run_js, tab_id=%s, world=%s, %d chars', tab_id, world, len(code))
+        command = {'name': 'run_js', 'tab_id': tab_id, 'code': code, 'world': world}
+        self._transport.send(command)
+        return self._transport.recv()
+
     def get_browser(self):
         mediator_logger.info('getting browser name')
         command = {'name': 'get_browser'}

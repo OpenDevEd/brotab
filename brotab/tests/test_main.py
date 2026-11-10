@@ -329,6 +329,52 @@ class TestQueryUpdate(WithMediator):
             {'id': 'a.1.3', 'title': 'Other', 'url': 'https://other.example.com/'},
         ]
 
+    def test_js_sends_code_and_prints_json_result(self):
+        self.mediator.transport.received_extend([
+            'mocked',
+            {'result': {'title': 'Ticket', 'links': 3}},
+        ])
+
+        with patch('sys.stdout', new_callable=StringIO) as stdout, \
+                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s)):
+            result = self._run_commands(['js', 'a.1.2', '({title: document.title, links: 3})'])
+
+        self._assert_init()
+        assert self.mediator.transport.sent == [
+            {'name': 'run_js', 'tab_id': 2, 'code': '({title: document.title, links: 3})',
+             'world': 'USER_SCRIPT'},
+        ]
+        assert json.loads(stdout.getvalue()) == {'title': 'Ticket', 'links': 3}
+        assert result == 0
+
+    def test_js_main_world_and_raw_string(self):
+        self.mediator.transport.received_extend([
+            'mocked',
+            {'result': 'Ticket'},
+        ])
+
+        with patch('sys.stdout', new_callable=StringIO) as stdout, \
+                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s)):
+            self._run_commands(['js', '--world', 'main', '--raw', 'a.1.2', 'document.title'])
+
+        self._assert_init()
+        assert self.mediator.transport.sent[0]['world'] == 'MAIN'
+        assert stdout.getvalue() == 'Ticket\n'
+
+    def test_js_reports_extension_error(self):
+        self.mediator.transport.received_extend([
+            'mocked',
+            {'error': 'chrome.userScripts.execute is not available'},
+        ])
+
+        with patch('brotab.main.print_error') as print_error, \
+                patch('brotab.main.stdout_buffer_write') as write:
+            result = self._run_commands(['js', 'a.1.2', 'document.title'])
+
+        print_error.assert_called_once_with('a.1.2: chrome.userScripts.execute is not available')
+        write.assert_not_called()
+        assert result == 1
+
     def test_update_sends_only_update_keys(self):
         self.mediator.transport.received_extend([
             'mocked',

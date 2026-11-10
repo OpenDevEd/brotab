@@ -76,6 +76,7 @@ class MediatorHttpServer:
         self.app.route('/get_words', methods=['GET'])(self.get_words)
         self.app.route('/get_text', methods=['GET'])(self.get_text)
         self.app.route('/get_html', methods=['GET'])(self.get_html)
+        self.app.route('/run_js', methods=['POST'])(self.run_js)
         self.app.route('/get_pid', methods=['GET'])(self.get_pid)
         self.app.route('/get_browser', methods=['GET'])(self.get_browser)
         self.app.route('/get_version', methods=['GET'])(self.get_version)
@@ -205,6 +206,21 @@ class MediatorHttpServer:
                                          decode_query(replace_with),
                                          tab_id)
         return '\n'.join(lines)
+
+    def run_js(self):
+        """POST form files: tab_id, code, world (USER_SCRIPT or MAIN). Returns JSON."""
+        def field(name, default=None):
+            value = request.files.get(name)
+            return value.stream.read().decode('utf8') if value is not None else default
+        tab_id = field('tab_id')
+        code = field('code')
+        world = field('world', 'USER_SCRIPT')
+        if not is_valid_integer(tab_id) or code is None:
+            return dumps({'error': 'run_js needs an integer tab_id and code'})
+        if world not in ('USER_SCRIPT', 'MAIN'):
+            return dumps({'error': 'world must be USER_SCRIPT or MAIN, not %s' % world})
+        result = self.remote_api.run_js(int(tab_id), code, world)
+        return dumps(result)
 
     def get_pid(self):
         mediator_logger.info('getting pid')

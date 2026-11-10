@@ -383,6 +383,26 @@ class SingleMediatorAPI(object):
     def get_text(self, args, delimiter_regex, replace_with):
         return self.get_text_or_html('get_text', args, delimiter_regex, replace_with)
 
+    def run_js(self, tab_id: str, code: str, world: str = 'USER_SCRIPT'):
+        """Run JavaScript in a tab. Returns {"result": ...} or {"error": ...}."""
+        logger.info('SingleMediatorAPI: run_js: %s (%s)', tab_id, world)
+        _prefix, _window_id, local_tab_id = split_prefixed_tab_id(tab_id)
+        try:
+            reply = self._post('/run_js', {'tab_id': local_tab_id, 'code': code, 'world': world})
+        except HTTPError as error:
+            if error.code == 404:
+                return {'error': 'this mediator has no /run_js route; it is an older brotab. '
+                                 'Reload the BroTab extension (or restart the browser) so it '
+                                 'starts the current bt_mediator'}
+            raise
+        try:
+            data = json.loads(reply)
+        except json.JSONDecodeError:
+            return {'error': 'Unexpected mediator reply: %s' % reply[:200]}
+        if not isinstance(data, Mapping):
+            return {'error': 'Unexpected mediator reply: %s' % reply[:200]}
+        return data
+
     def get_html(self, args, delimiter_regex, replace_with):
         return self.get_text_or_html('get_html', args, delimiter_regex, replace_with)
 
@@ -521,6 +541,12 @@ class MultipleMediatorsAPI(object):
                 api,
                 api.filter_tabs(tabs_before),
                 api.filter_tabs(tabs_after))
+
+    def run_js(self, tab_id: str, code: str, world: str = 'USER_SCRIPT'):
+        for api in self._apis:
+            if api.prefix_match(tab_id):
+                return api.run_js(tab_id, code, world)
+        return {'error': 'No client for tab %s' % tab_id}
 
     def _get_api_by_prefix(self, prefix):
         for api in self._apis:

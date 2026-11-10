@@ -1113,6 +1113,44 @@ def get_html(args):
     return get_text_or_html(api.get_html, args)
 
 
+def run_js(args):
+    """
+    Run JavaScript in a tab and print the result as JSON.
+
+    Chrome runs it with chrome.userScripts.execute(), which needs "Allow user
+    scripts" switched on for the BroTab extension in chrome://extensions.
+    The value of the last expression is returned; a Promise is awaited.
+    """
+    if args.file:
+        with open(args.file, encoding='utf8') as file_:
+            code = file_.read()
+    elif args.code is not None and args.code != '-':
+        code = args.code
+    else:
+        code = sys.stdin.read()
+    if not code.strip():
+        print_error('No JavaScript given (pass it as an argument, with --file, or on stdin)')
+        return 1
+
+    apis = create_clients_from_args(args)
+    tab_id = resolve_tab_selector(apis, args.tab)
+    if tab_id is None:
+        return 1
+    world = 'MAIN' if args.world == 'main' else 'USER_SCRIPT'
+    brotab_logger.info('Running JavaScript in %s (%s)', tab_id, world)
+    reply = MultipleMediatorsAPI(apis).run_js(tab_id, code, world)
+
+    if 'error' in reply:
+        print_error('%s: %s' % (tab_id, reply['error']))
+        return 1
+    result = reply.get('result')
+    if args.raw and isinstance(result, str):
+        stdout_buffer_write(result if result.endswith('\n') else result + '\n')
+    else:
+        stdout_buffer_write(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+    return 0
+
+
 def show_duplicates(args):
     # I'm not using uniq here because it's not easy to get duplicates
     # only by a single column. awk is much easier in this regard.
@@ -1750,6 +1788,30 @@ def build_parser():
         '--replace-with', type=str, default=DEFAULT_GET_TEXT_REPLACE_WITH,
         help='String that is used to replaced matched delimiters')
 
+    parser_run_js = subparsers.add_parser(
+        'js',
+        help='''
+        run JavaScript in a tab and print the value of its last expression as
+        JSON (a Promise is awaited). Chrome needs "Allow user scripts" switched
+        on for BroTab in chrome://extensions.
+        Example: brotab js a.1.2 'document.title'
+        ''')
+    parser_run_js.set_defaults(func=run_js)
+    parser_run_js_tab = parser_run_js.add_argument(
+        'tab', type=str, help='Tab ID (e.g. a.1.2), or a title or URL fragment')
+    parser_run_js.add_argument(
+        'code', type=str, nargs='?', default=None,
+        help='JavaScript to run; omit or use "-" to read it from stdin')
+    parser_run_js.add_argument('--file', '-f', type=str, default=None,
+                               help='read the JavaScript from this file')
+    parser_run_js.add_argument(
+        '--world', choices=['user', 'main'], default='user',
+        help='''user (default): an isolated world that sees the page's DOM but not
+        its JavaScript variables, and is not blocked by the page's CSP.
+        main: the page's own context (sees its variables; subject to its CSP)''')
+    parser_run_js.add_argument('--raw', '-r', action='store_true', default=False,
+                               help='print a string result as plain text, not JSON')
+
     parser_get_html = subparsers.add_parser(
         'html',
         help='Show html from all tabs or from specified tabs')
@@ -1864,6 +1926,7 @@ def build_parser():
     parser_get_words_ids.completer = complete_tab_ids
     parser_get_text_ids.completer = complete_tab_ids
     parser_get_html_ids.completer = complete_tab_ids
+    parser_run_js_tab.completer = complete_tab_ids
 
     return parser
 

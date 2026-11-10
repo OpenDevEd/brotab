@@ -1225,6 +1225,44 @@ function getVersion() {
   port.postMessage(version);
 }
 
+// Run arbitrary JavaScript in a tab ("brotab js"). Uses chrome.userScripts,
+// which Chrome only exposes once "Allow user scripts" is switched on for this
+// extension in chrome://extensions (and needs Chrome 135+ for execute()).
+// Replies {result: <value>} or {error: <message>}.
+function runJs(tab_id, code, world) {
+  let userScripts;
+  try {
+    userScripts = chrome.userScripts;
+  } catch (error) {
+    userScripts = undefined;
+  }
+  if (!userScripts || typeof userScripts.execute !== 'function') {
+    port.postMessage({error: 'chrome.userScripts.execute is not available: switch on ' +
+      '"Allow user scripts" for BroTab in chrome://extensions (needs Chrome 135+)'});
+    return;
+  }
+  userScripts.execute({
+    target: {tabId: tab_id},
+    js: [{code: code}],
+    world: world === 'MAIN' ? 'MAIN' : 'USER_SCRIPT',
+    injectImmediately: true,
+  }).then(
+    (results) => {
+      const first = results && results.length ? results[0] : null;
+      if (first && first.error) {
+        port.postMessage({error: `${first.error}`});
+      } else {
+        const result = first ? first.result : null;
+        port.postMessage({result: result === undefined ? null : result});
+      }
+    },
+    (error) => {
+      console.error('runJs failed:', error);
+      port.postMessage({error: `${error && error.message ? error.message : error}`});
+    }
+  );
+}
+
 function getBrowserName() {
   const name = browserTabs.getBrowserName();
   console.log("Sending browser name: " + name);
@@ -1344,6 +1382,11 @@ function handleNativeMessage(command) {
   }
   
   // Add handler for version request
+  else if (command['name'] == 'run_js') {
+    console.log('Running JavaScript in tab', command['tab_id'], 'world', command['world']);
+    runJs(command['tab_id'], command['code'], command['world']);
+  }
+
   else if (command['name'] == 'get_version') {
     console.log('Getting extension version');
     getVersion();

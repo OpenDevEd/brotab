@@ -132,7 +132,28 @@ brotab pause youtube
 
 # Screenshot a specific tab after waiting two seconds
 brotab screenshot --wait 2 --raw b.1.862 > tab.png
+
+# Run JavaScript in a tab; the last expression's value is printed as JSON
+brotab js b.1.862 'document.title'
+brotab js b.1.862 '[...document.links].map(a => a.href)'
+brotab js --raw b.1.862 'document.querySelector("h1").innerText'
+echo 'new Promise(r => setTimeout(() => r(location.href), 500))' | brotab js b.1.862
 ```
+
+#### Running JavaScript (`brotab js`)
+
+In Chrome, `brotab js` uses the `chrome.userScripts` API (Chrome 135 or
+later). Chrome only allows it after you switch on **Allow user scripts** on
+the BroTab extension's details page in `chrome://extensions`; until then
+`brotab js` reports that the API is not available. `--world user` (the
+default) runs in an isolated world that sees the page's DOM but not its
+JavaScript variables, and is not blocked by the page's Content-Security-Policy;
+`--world main` runs in the page's own context. In Firefox the code runs as a
+content script.
+
+Anything that can reach the mediator on localhost can then run code in your
+logged-in pages, so only switch the setting on where you want that. The
+mediator stops waiting for the browser's reply after about nine seconds.
 
 ## Installation
 

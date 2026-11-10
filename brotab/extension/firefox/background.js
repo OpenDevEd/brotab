@@ -916,6 +916,19 @@ function getBrowserName() {
   port.postMessage(name);
 }
 
+// Run arbitrary JavaScript in a tab ("brotab js"). Firefox (MV2) runs the
+// code string as a content script; the world option is ignored.
+// Replies {result: <value>} or {error: <message>}.
+function runJs(tab_id, code, world) {
+  browser.tabs.executeScript(tab_id, {code: code}).then(
+    (results) => {
+      const result = results && results.length ? results[0] : null;
+      port.postMessage({result: result === undefined ? null : result});
+    },
+    (error) => port.postMessage({error: `${error && error.message ? error.message : error}`})
+  );
+}
+
 function getVersion() {
   const manifest = browser.runtime.getManifest();
   const version = manifest.version;
@@ -1002,6 +1015,11 @@ function handleNativeMessage(command) {
   else if (command['name'] == 'get_browser') {
     console.log('Getting browser name');
     getBrowserName();
+  }
+
+  else if (command['name'] == 'run_js') {
+    console.log('Running JavaScript in tab', command['tab_id']);
+    runJs(command['tab_id'], command['code'], command['world']);
   }
 
   else if (command['name'] == 'get_version') {
