@@ -336,7 +336,7 @@ class TestQueryUpdate(WithMediator):
         ])
 
         with patch('sys.stdout', new_callable=StringIO) as stdout, \
-                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s)):
+                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s.decode('utf-8'))):
             result = self._run_commands(['js', 'a.1.2', '({title: document.title, links: 3})'])
 
         self._assert_init()
@@ -354,7 +354,7 @@ class TestQueryUpdate(WithMediator):
         ])
 
         with patch('sys.stdout', new_callable=StringIO) as stdout, \
-                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s)):
+                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s.decode('utf-8'))):
             self._run_commands(['js', '--world', 'main', '--raw', 'a.1.2', 'document.title'])
 
         self._assert_init()

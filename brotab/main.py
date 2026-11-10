@@ -1145,9 +1145,10 @@ def run_js(args):
         return 1
     result = reply.get('result')
     if args.raw and isinstance(result, str):
-        stdout_buffer_write(result if result.endswith('\n') else result + '\n')
+        text = result if result.endswith('\n') else result + '\n'
     else:
-        stdout_buffer_write(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+        text = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
+    stdout_buffer_write(text.encode('utf-8'))
     return 0
 
 
