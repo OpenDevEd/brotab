@@ -29,6 +29,31 @@ from brotab.wait import Waiter
 logger = logging.getLogger('brotab')
 
 HTTP_TIMEOUT = 10.0
+
+# Environment variables that say who is running bt (sent to the mediator's
+# audit log). Never add tokens or secrets here.
+CALLER_ENV = ('AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT',
+              'CLAUDE_PID', 'TWRAP_INVOKED_AS', 'TWRAP_SESSION_LOG', 'TMUX_PANE')
+_caller_header = None
+
+
+def caller_header() -> str:
+    """Who is calling, for the mediator's audit log (self-reported, so the log
+    marks it as such): command line, directory, process and session."""
+    global _caller_header
+    if _caller_header is None:
+        import os
+        info = {'argv': sys.argv[:50], 'cwd': os.getcwd(), 'pid': os.getpid(), 'ppid': os.getppid()}
+        try:
+            with open('/proc/%d/cmdline' % os.getppid(), 'rb') as f:
+                info['parent'] = f.read().decode('utf8', 'replace').replace('\0', ' ').strip()[:500]
+        except OSError:
+            pass
+        env = {name: os.environ[name] for name in CALLER_ENV if name in os.environ}
+        if env:
+            info['env'] = env
+        _caller_header = json.dumps(info, ensure_ascii=True)[:7000]
+    return _caller_header
 MAX_NUMBER_OF_TABS = 5000
 
 
@@ -44,6 +69,7 @@ class HttpClient:
         if data is not None:
             data = data.encode('utf8')
         request = Request(url=url, data=data, method='GET')
+        request.add_header('X-Brotab-Caller', caller_header())
 
         with urlopen(request, timeout=self._timeout) as response:
             return response.read().decode('utf8')
@@ -60,6 +86,7 @@ class HttpClient:
         request = Request(url=url, data=data, method='POST')
         request.add_header('Content-Type', form.get_content_type())
         request.add_header('Content-Length', str(len(data)))
+        request.add_header('X-Brotab-Caller', caller_header())
 
         with urlopen(request, timeout=self._timeout) as response:
             return response.read().decode('utf8')

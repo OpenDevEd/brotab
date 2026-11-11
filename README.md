@@ -155,6 +155,43 @@ Anything that can reach the mediator on localhost can then run code in your
 logged-in pages, so only switch the setting on where you want that. The
 mediator stops waiting for the browser's reply after about nine seconds.
 
+#### Audit log (`brotab log`)
+
+Everything done through brotab is logged by the mediator, always: page loads
+(`open`, `new`, `navigate`, and pages that load in a tab brotab has touched,
+e.g. after a `js` click), page reads (`list`, `query`, `text`, `html`,
+`words`, `screenshot`) and page manipulations (`js` with its full code,
+`close`, `move`, `update`, `activate`, media control). There is no option,
+environment variable or setting that turns it off.
+
+* Each request is written to the log **before** it is carried out, and its
+  outcome (status, which pages were read with URL, title, length, sha256 and
+  a 300-character preview; the `js` result and the tab it ran in) after it.
+  If the log cannot be written, the mediator **refuses the request**.
+* The log is `~/.local/state/brotab/audit.jsonl` (JSON lines, mode 0600). The
+  mediator is started by the browser, outside any sandbox, so a sandboxed
+  client such as an LLM running `bt` cannot edit the log or bypass it by
+  calling the mediator's HTTP port directly. Who called (command line,
+  directory, session ids such as `CLAUDE_CODE_SESSION_ID`) is sent by the
+  `bt` client and marked as self-reported.
+* Page loads in watched tabs are collected from the extension after each
+  request, so loads that happen after the last request are logged with the
+  next one.
+* `brotab log` shows the last 40 entries; `-n N`, `--kind load|read|manipulate|event|meta`,
+  `--grep TEXT`, and `-j` for the raw JSON.
+
+Optional, broader logging goes in `~/.config/brotab/audit.json` (it can only
+add to the log):
+
+```json
+{"meta": true, "content": "full", "watch_all_tabs": true}
+```
+
+`meta` also logs internal calls (`get_pid`, `get_browser`, ...); `content:
+"full"` stores everything read instead of previews (screenshots are never
+stored); `watch_all_tabs` logs page loads in every tab, including your own
+browsing.
+
 ## Installation
 
 ### Standard (`uv`)

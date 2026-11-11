@@ -1152,6 +1152,107 @@ def run_js(args):
     return 0
 
 
+def _audit_target(entry):
+    fields = entry.get('fields') or {}
+    args = entry.get('args') or {}
+    if 'urls' in fields:
+        return ' '.join(fields['urls'])
+    if 'updates' in fields and isinstance(fields['updates'], list):
+        return ' '.join('%s%s' % (u.get('tab_id'), (' -> ' + u['properties']['url'])
+                                  if 'url' in (u.get('properties') or {}) else ' ' + json.dumps(u.get('properties')))
+                        for u in fields['updates'] if isinstance(u, dict))
+    if 'code' in fields:
+        code = ' '.join(fields['code'].split())
+        return 'tab %s [%s]: %s' % (fields.get('tab_id'), fields.get('world'), code[:120])
+    if args.get('tab_id'):
+        return 'tab %s' % args['tab_id']
+    return entry.get('path', '')
+
+
+def _audit_caller(entry):
+    reported = (entry.get('caller') or {}).get('reported')
+    if not isinstance(reported, dict):
+        return 'caller unknown'
+    env = reported.get('env') or {}
+    who = 'claude %s' % env['CLAUDE_CODE_SESSION_ID'][:8] if 'CLAUDE_CODE_SESSION_ID' in env else \
+        (env.get('AI_AGENT') or env.get('TWRAP_INVOKED_AS') or 'shell')
+    argv = reported.get('argv') or []
+    cmd = ' '.join(['bt'] + [a for a in argv[1:]])
+    return '%s, %s, %s' % (who, reported.get('cwd', '?'), cmd[:80])
+
+
+def _audit_summary(entry):
+    if 'pages' in entry:
+        return '; '.join('%s %s (%s chars)' % (p.get('tab'), p.get('url', ''), p.get('length'))
+                         for p in entry['pages'])
+    parts = []
+    if 'tab' in entry and isinstance(entry['tab'], dict):
+        parts.append('in %s' % entry['tab'].get('url'))
+    if 'error' in entry:
+        parts.append('error: %s' % entry['error'])
+    for key in ('result', 'response'):
+        if isinstance(entry.get(key), dict):
+            value = entry[key].get('preview', entry[key].get('content', ''))
+            parts.append('%s: %s' % (key, ' '.join(str(value).split())[:100]))
+    if 'count' in entry:
+        parts.append('%d lines' % entry['count'])
+    return ' '.join(parts)
+
+
+def format_audit_entry(entry):
+    ts = entry.get('ts', '')[:23].replace('T', ' ')
+    kind = entry.get('kind', '?')
+    if entry.get('phase') == 'request':
+        return '%s %-10s %-13s %s   (%s) #%s' % (ts, kind, entry.get('endpoint'), _audit_target(entry),
+                                                _audit_caller(entry), entry.get('id'))
+    if entry.get('phase') == 'result':
+        return '%s %-10s   -> %s %sms %s #%s' % (ts, '', entry.get('status'), entry.get('ms'),
+                                               _audit_summary(entry), entry.get('id'))
+    if entry.get('event') == 'page_loads':
+        return '\n'.join('%s %-10s %-13s tab %s %s %s' % (ts, 'page', e.get('event'), e.get('tab_id'),
+                                                        e.get('url', ''), e.get('title') or '')
+                         for e in entry.get('events', []))
+    return '%s %-10s %s %s' % (ts, kind, entry.get('event', ''), json.dumps(
+        {k: v for k, v in entry.items() if k not in ('ts', 'kind', 'event')}, ensure_ascii=False))
+
+
+def show_log(args):
+    """Show the audit log the mediator writes (always on): page loads, reads and manipulations."""
+    from brotab.mediator.audit import AUDIT_PATH
+    path = args.file or AUDIT_PATH
+    try:
+        with open(path, encoding='utf8') as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        print_error('No audit log yet at %s (the mediator writes it on its first request)' % path)
+        return 1
+    except OSError as e:
+        print_error('Cannot read %s: %s' % (path, e))
+        return 1
+    entries = []
+    for line in lines:
+        try:
+            entries.append(json.loads(line))
+        except ValueError:
+            continue
+    if args.kind:
+        kinds = set(args.kind)
+        if 'load' in kinds:
+            kinds.add('event')
+        ids = {e.get('id') for e in entries if e.get('phase') == 'request' and e.get('kind') in kinds}
+        entries = [e for e in entries if e.get('kind') in kinds or e.get('id') in ids]
+    if args.grep:
+        entries = [e for e in entries if args.grep.lower() in json.dumps(e, ensure_ascii=False).lower()]
+    if args.lines:
+        entries = entries[-args.lines:]
+    out = []
+    for entry in entries:
+        out.append(json.dumps(entry, ensure_ascii=False) if getattr(args, 'json', False) else format_audit_entry(entry))
+    if out:
+        stdout_buffer_write(('\n'.join(out) + '\n').encode('utf-8'))
+    return 0
+
+
 def show_duplicates(args):
     # I'm not using uniq here because it's not easy to get duplicates
     # only by a single column. awk is much easier in this regard.
@@ -1788,6 +1889,22 @@ def build_parser():
     parser_get_text.add_argument(
         '--replace-with', type=str, default=DEFAULT_GET_TEXT_REPLACE_WITH,
         help='String that is used to replaced matched delimiters')
+
+    parser_log = subparsers.add_parser(
+        'log',
+        help='''
+        show the audit log of what was done through brotab: page loads, page
+        reads and page manipulations (always on; written by the mediator to
+        ~/.local/state/brotab/audit.jsonl)
+        ''')
+    parser_log.set_defaults(func=show_log)
+    parser_log.add_argument('-n', '--lines', type=int, default=40,
+                            help='show the last N entries (default 40; 0 = all)')
+    parser_log.add_argument('--kind', action='append', choices=['load', 'read', 'manipulate', 'event', 'meta'],
+                            help='only entries of this kind (repeatable)')
+    parser_log.add_argument('--grep', type=str, default=None,
+                            help='only entries containing this text (case-insensitive)')
+    parser_log.add_argument('--file', type=str, default=None, help=SUPPRESS)
 
     parser_run_js = subparsers.add_parser(
         'js',

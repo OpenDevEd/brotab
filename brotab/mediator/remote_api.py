@@ -166,6 +166,15 @@ class BrowserRemoteAPI:
         self._transport.send(command)
         return self._transport.recv()
 
+    def drain_events(self, watch: List[int], watch_all: bool = False):
+        """
+        Add tabs to the extension's watch list and fetch the page loads it has
+        recorded since the last call. Reply: {"events": [...]}.
+        """
+        command = {'name': 'drain_events', 'watch': watch, 'watch_all': watch_all}
+        self._transport.send(command)
+        return self._transport.recv()
+
     def get_browser(self):
         mediator_logger.info('getting browser name')
         command = {'name': 'get_browser'}

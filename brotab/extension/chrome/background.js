@@ -1241,6 +1241,15 @@ function runJs(tab_id, code, world) {
       '"Allow user scripts" for BroTab in chrome://extensions (needs Chrome 135+)'});
     return;
   }
+  chrome.tabs.get(tab_id).then(
+    (tab) => runJsIn(userScripts, tab_id, code, world, {url: tab.url, title: tab.title}),
+    () => runJsIn(userScripts, tab_id, code, world, null)
+  );
+}
+
+function runJsIn(userScripts, tab_id, code, world, tabInfo) {
+  // tabInfo (url and title before the code ran) goes into the reply for the audit log.
+  const reply = (obj) => port.postMessage(tabInfo ? Object.assign({tab: tabInfo}, obj) : obj);
   userScripts.execute({
     target: {tabId: tab_id},
     js: [{code: code}],
@@ -1250,15 +1259,15 @@ function runJs(tab_id, code, world) {
     (results) => {
       const first = results && results.length ? results[0] : null;
       if (first && first.error) {
-        port.postMessage({error: `${first.error}`});
+        reply({error: `${first.error}`});
       } else {
         const result = first ? first.result : null;
-        port.postMessage({result: result === undefined ? null : result});
+        reply({result: result === undefined ? null : result});
       }
     },
     (error) => {
       console.error('runJs failed:', error);
-      port.postMessage({error: `${error && error.message ? error.message : error}`});
+      reply({error: `${error && error.message ? error.message : error}`});
     }
   );
 }
@@ -1272,7 +1281,66 @@ function getBrowserName() {
 /*
 Listen for messages from the app.
 */
+// ---------------------------------------------------------------------------
+// Audit: page loads in tabs that bt has touched (or in all tabs, if the
+// mediator asks for watch_all). The mediator collects them with
+// 'drain_events' after each request and writes them to its audit log.
+const btAudit = {watched: new Set(), watchAll: false, events: [], max: 2000};
+
+function btAuditWatch(tabId) {
+  const id = Number(tabId);
+  if (Number.isInteger(id) && id > 0) btAudit.watched.add(id);
+}
+
+function btAuditWatchCommand(command) {
+  if (!command || typeof command !== 'object') return;
+  btAuditWatch(command['tab_id']);
+  const updates = command['updates'];
+  if (Array.isArray(updates)) updates.forEach((u) => u && btAuditWatch(u['tab_id']));
+}
+
+function btAuditRecord(event) {
+  btAudit.events.push(Object.assign({ts: new Date().toISOString()}, event));
+  if (btAudit.events.length > btAudit.max) {
+    btAudit.events.splice(0, btAudit.events.length - btAudit.max);
+  }
+}
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (!(btAudit.watchAll || btAudit.watched.has(tabId))) return;
+  if (changeInfo.url) {
+    btAuditRecord({event: 'navigated', tab_id: tabId, window_id: tab.windowId, url: changeInfo.url});
+  } else if (changeInfo.status === 'complete') {
+    btAuditRecord({event: 'loaded', tab_id: tabId, window_id: tab.windowId, url: tab.url, title: tab.title});
+  }
+});
+
+chrome.tabs.onCreated.addListener((tab) => {
+  // A tab opened from a watched tab (e.g. a link clicked by bt js) is watched too.
+  if (btAudit.watchAll || (tab.openerTabId && btAudit.watched.has(tab.openerTabId))) {
+    btAuditWatch(tab.id);
+    btAuditRecord({event: 'created', tab_id: tab.id, window_id: tab.windowId,
+                   opener_tab_id: tab.openerTabId || null, url: tab.pendingUrl || tab.url});
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (btAudit.watched.has(tabId)) {
+    btAuditRecord({event: 'closed', tab_id: tabId});
+    btAudit.watched.delete(tabId);
+  }
+});
+
+function drainEvents(watch, watchAll) {
+  (watch || []).forEach(btAuditWatch);
+  btAudit.watchAll = !!watchAll;
+  const events = btAudit.events;
+  btAudit.events = [];
+  port.postMessage({events: events, watched: btAudit.watched.size});
+}
+
 function handleNativeMessage(command) {
+  btAuditWatchCommand(command);
   console.log("Received: " + JSON.stringify(command, null, 4));
 
   if (command['name'] == 'list_tabs') {
@@ -1385,6 +1453,10 @@ function handleNativeMessage(command) {
   else if (command['name'] == 'run_js') {
     console.log('Running JavaScript in tab', command['tab_id'], 'world', command['world']);
     runJs(command['tab_id'], command['code'], command['world']);
+  }
+
+  else if (command['name'] == 'drain_events') {
+    drainEvents(command['watch'], command['watch_all']);
   }
 
   else if (command['name'] == 'get_version') {

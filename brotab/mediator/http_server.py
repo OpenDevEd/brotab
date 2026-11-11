@@ -1,4 +1,5 @@
 import os
+import time
 from json import dumps
 from json import loads
 from threading import Thread
@@ -6,7 +7,17 @@ from urllib.parse import unquote_plus
 from wsgiref.simple_server import make_server
 
 from flask import Flask
+from flask import Response
+from flask import g
 from flask import request
+
+from brotab.mediator.audit import AuditLog
+from brotab.mediator.audit import AuditUnavailable
+from brotab.mediator.audit import CALLER_HEADER
+from brotab.mediator.audit import META
+from brotab.mediator.audit import REQUEST_FIELDS
+from brotab.mediator.audit import kind_of
+from brotab.mediator.audit import new_id
 
 from brotab.mediator.const import DEFAULT_GET_HTML_DELIMITER_REGEX
 from brotab.mediator.const import DEFAULT_GET_HTML_REPLACE_WITH
@@ -23,11 +34,15 @@ from brotab.utils import decode_query
 
 
 class MediatorHttpServer:
-    def __init__(self, host: str, port: int, remote_api: BrowserRemoteAPI, poll_interval: float):
+    def __init__(self, host: str, port: int, remote_api: BrowserRemoteAPI, poll_interval: float,
+                 audit: AuditLog = None):
         self.host: str = host
         self.port: int = port
         self.remote_api: BrowserRemoteAPI = remote_api
         self.pid: int = os.getpid()
+        # The audit log is always on: there is no way to construct a server without one.
+        self.audit: AuditLog = audit if audit is not None else AuditLog()
+        self._events_supported = True
         self.app = Flask(__name__)
         self.http_server = make_server(host=host, port=port, app=self.app)
         self._setup_routes()
@@ -52,6 +67,9 @@ class MediatorHttpServer:
 
     def _setup_routes(self) -> None:
         mediator_logger.info('Starting mediator http server on %s:%s pid=%s', self.host, self.port, self.pid)
+        self.audit.start(self.port)
+        self.app.before_request(self._audit_request)
+        self.app.after_request(self._audit_result)
         self.app.register_error_handler(ConnectionError, self.error_handler)
         self.app.register_error_handler(TimeoutError, self.error_handler)
         self.app.register_error_handler(ValueError, self.error_handler)
@@ -81,6 +99,75 @@ class MediatorHttpServer:
         self.app.route('/get_browser', methods=['GET'])(self.get_browser)
         self.app.route('/get_version', methods=['GET'])(self.get_version)
         self.app.route('/echo', methods=['GET'])(self.echo)
+
+    # -- audit log (always on; see brotab/mediator/audit.py) -----------------
+    def _audit_request(self):
+        fields = {}
+        for name in REQUEST_FIELDS:
+            value = request.files.get(name)
+            if value is not None:
+                data = value.stream.read()
+                value.stream.seek(0)  # the route handler reads it again
+                fields[name] = data.decode('utf8', 'replace')
+        endpoint = request.endpoint
+        kind = kind_of(endpoint, fields)
+        g.audit = None
+        if not self.audit.wants(kind):
+            return None
+        audit_id = new_id()
+        entry = self.audit.request_entry(audit_id, kind, endpoint, request.method, request.path,
+                                         request.args.to_dict(), fields,
+                                         request.headers.get(CALLER_HEADER), self.port)
+        try:
+            self.audit.write(entry)
+        except AuditUnavailable as e:
+            mediator_logger.error('Refusing %s: %s', request.path, e)
+            return Response('ERROR: request refused, the brotab audit log cannot be written: %s' % e,
+                            status=503)
+        g.audit = (audit_id, kind, endpoint, time.time())
+        return None
+
+    def _audit_result(self, response):
+        info = getattr(g, 'audit', None)
+        if not info:
+            return response
+        audit_id, kind, endpoint, started = info
+        body = '' if response.direct_passthrough else response.get_data(as_text=True)
+        try:
+            self.audit.write(self.audit.result_entry(audit_id, kind, endpoint, response.status_code,
+                                                     started, body))
+        except AuditUnavailable as e:
+            mediator_logger.error('Could not log the result of %s: %s', audit_id, e)
+        if kind != META and endpoint != 'shutdown' and body != '<ERROR>':
+            self._drain_events(endpoint, body)
+        return response
+
+    def _drain_events(self, endpoint, body):
+        """Collect the page loads the extension saw in watched tabs (tabs bt has
+        touched, or all tabs with watch_all_tabs) and log them."""
+        if not self._events_supported:
+            return
+        watch = []
+        if endpoint in ('open_urls', 'new_tab'):
+            for line in body.splitlines():
+                last = line.strip().rsplit('.', 1)[-1]
+                if is_valid_integer(last):
+                    watch.append(int(last))
+        try:
+            reply = self.remote_api.drain_events(watch, bool(self.audit.config().get('watch_all_tabs')))
+        except Exception as e:
+            mediator_logger.error('drain_events failed: %s', e)
+            return
+        if isinstance(reply, dict) and 'error' in reply:
+            mediator_logger.info('Extension does not report page loads (%s)', reply['error'])
+            self._events_supported = False
+            return
+        events = reply.get('events') if isinstance(reply, dict) else None
+        if events:
+            try:
+                self.audit.write(self.audit.events_entry(events))
+            except AuditUnavailable as e:
+                mediator_logger.error('Could not log page loads: %s', e)
 
     def error_handler(self, e: Exception):
         mediator_logger.exception('Shutting down mediator http server due to exception: %s', e)

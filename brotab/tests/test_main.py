@@ -83,6 +83,9 @@ class MockedMediator:
         for _attempt in range(10):
             try:
                 self.server = MediatorHttpServer(http_iface(), self.port, self.remote_api, 0.050)
+                # These tests check the exact messages sent to the browser; page-load
+                # collection (drain_events) is tested in test_audit.py.
+                self.server._events_supported = False
                 break
             except OSError:
                 self.port = get_available_tcp_port(start=self.port + 1)
