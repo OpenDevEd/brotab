@@ -910,6 +910,7 @@ def index_tabs(args):
         brotab_logger.info(
             'index_tabs: retrieving tabs from browser into file %s', args.tsv)
         start = time.time()
+        args.all = not args.tab_ids  # indexing every tab is what 'index' is for
         get_text(args)
         delta = time.time() - start
         brotab_logger.info('getting text took %s', delta)
@@ -1093,10 +1094,33 @@ def get_text_or_html(getter, args):
             file_.write(message)
 
 
+def _text_or_html_targets(command, args):
+    """Tab selectors for text/html, or None (after an error message).
+
+    With no tab, text/html used to dump every open tab, which is easy to do
+    by mistake (and slow, and leaks every page). Reading all tabs now has to
+    be asked for: 'all' or --all."""
+    selectors = list(args.tab_ids)
+    want_all = args.all or 'all' in selectors
+    selectors = [s for s in selectors if s != 'all']
+    if want_all and selectors:
+        print("brotab %s: give tab ids or 'all', not both" % command, file=sys.stderr)
+        return None
+    if not want_all and not selectors:
+        print("brotab %s: no tab given. Name the tab(s), e.g. 'brotab %s a.1.2', "
+              "or read every open tab with 'brotab %s all' (or --all)" % (command, command, command),
+              file=sys.stderr)
+        return None
+    return selectors
+
+
 def get_text(args):
     brotab_logger.info('Get text from tabs')
+    selectors = _text_or_html_targets('text', args)
+    if selectors is None:
+        return 2
     apis = create_clients_from_args(args)
-    args.resolved_tab_ids = resolve_tab_selectors(apis, args.tab_ids) if args.tab_ids else []
+    args.resolved_tab_ids = resolve_tab_selectors(apis, selectors) if selectors else []
     if args.resolved_tab_ids is None:
         return 1
     api = MultipleMediatorsAPI(apis)
@@ -1105,8 +1129,11 @@ def get_text(args):
 
 def get_html(args):
     brotab_logger.info('Get html from tabs')
+    selectors = _text_or_html_targets('html', args)
+    if selectors is None:
+        return 2
     apis = create_clients_from_args(args)
-    args.resolved_tab_ids = resolve_tab_selectors(apis, args.tab_ids) if args.tab_ids else []
+    args.resolved_tab_ids = resolve_tab_selectors(apis, selectors) if selectors else []
     if args.resolved_tab_ids is None:
         return 1
     api = MultipleMediatorsAPI(apis)
@@ -1874,10 +1901,14 @@ def build_parser():
 
     parser_get_text = subparsers.add_parser(
         'text',
-        help='Show text from all tabs or from specified tabs')
+        help="Show text from the specified tabs, or from every open tab with 'all' / --all "
+             "(a tab is required: plain 'brotab text' is an error)")
     parser_get_text.set_defaults(func=get_text)
-    parser_get_text_ids = parser_get_text.add_argument('tab_ids', type=str, nargs='*',
-                                                       help='Tab IDs to get text from')
+    parser_get_text_ids = parser_get_text.add_argument(
+        'tab_ids', type=str, nargs='*',
+        help="Tab IDs (or title/URL fragments) to get text from, or 'all' for every open tab")
+    parser_get_text.add_argument('--all', action='store_true', default=False,
+                                   help='get text from every open tab (same as the word all)')
     parser_get_text.add_argument('--tsv', type=str, default=None,
                                  help='tsv file to save results to')
     parser_get_text.add_argument('--cleanup', action='store_true',
@@ -1932,10 +1963,14 @@ def build_parser():
 
     parser_get_html = subparsers.add_parser(
         'html',
-        help='Show html from all tabs or from specified tabs')
+        help="Show html from the specified tabs, or from every open tab with 'all' / --all "
+             "(a tab is required: plain 'brotab html' is an error)")
     parser_get_html.set_defaults(func=get_html)
-    parser_get_html_ids = parser_get_html.add_argument('tab_ids', type=str, nargs='*',
-                                                       help='Tab IDs to get text from')
+    parser_get_html_ids = parser_get_html.add_argument(
+        'tab_ids', type=str, nargs='*',
+        help="Tab IDs (or title/URL fragments) to get html from, or 'all' for every open tab")
+    parser_get_html.add_argument('--all', action='store_true', default=False,
+                                   help='get html from every open tab (same as the word all)')
     parser_get_html.add_argument('--tsv', type=str, default=None,
                                  help='tsv file to save results to')
     parser_get_html.add_argument('--cleanup', action='store_true',

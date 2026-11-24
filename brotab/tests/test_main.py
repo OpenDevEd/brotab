@@ -644,7 +644,7 @@ class TestMediaControls(WithMediator):
 
 
 class TestText(WithMediator):
-    def test_text_no_arguments_ok(self):
+    def test_text_all_ok(self):
         self.mediator.transport.received_extend([
             'mocked',
             ['1.1\ttitle\turl\tbody'],
@@ -652,7 +652,7 @@ class TestText(WithMediator):
 
         output = []
         with patch('brotab.main.stdout_buffer_write', output.append):
-            self._run_commands(['text'])
+            self._run_commands(['text', 'all'])
         self._assert_init()
         assert self.mediator.transport.sent == [
             {'delimiter_regex': '/\\n|\\r|\\t/g', 'name': 'get_text', 'replace_with': '" "'},
@@ -700,7 +700,7 @@ class TestText(WithMediator):
 
 
 class TestHtml(WithMediator):
-    def test_html_no_arguments_ok(self):
+    def test_html_all_flag_ok(self):
         self.mediator.transport.received_extend([
             'mocked',
             ['1.1\ttitle\turl\tbody'],
@@ -708,7 +708,7 @@ class TestHtml(WithMediator):
 
         output = []
         with patch('brotab.main.stdout_buffer_write', output.append):
-            self._run_commands(['html'])
+            self._run_commands(['html', '--all'])
         self._assert_init()
         assert self.mediator.transport.sent == [
             {'delimiter_regex': '/\\n|\\r|\\t/g', 'name': 'get_html', 'replace_with': '" "'},
@@ -1293,3 +1293,25 @@ class TestRichTableOutput(WithMediator):
         assert 'PREFIX' in output.splitlines()[0]
         assert 'BROWSER' in output.splitlines()[0]
         assert 'a.' in output
+
+
+class TestTextHtmlNeedTab(WithMediator):
+    """Plain 'text'/'html' used to read every open tab; now that is an error."""
+
+    def _refused(self, commands):
+        output = []
+        err = StringIO()
+        with patch('brotab.main.stdout_buffer_write', output.append), patch('sys.stderr', err):
+            assert self._run_commands(commands) == 2
+        assert output == [] and self.mediator.transport.sent == []
+        return err.getvalue()
+
+    def test_text_without_tab_is_refused(self):
+        assert "'brotab text all'" in self._refused(['text'])
+
+    def test_html_without_tab_is_refused(self):
+        assert "'brotab html all'" in self._refused(['html'])
+
+    def test_all_with_tab_ids_is_refused(self):
+        assert 'not both' in self._refused(['text', 'all', 'a.1.2'])
+        assert 'not both' in self._refused(['html', '--all', 'a.1.2'])

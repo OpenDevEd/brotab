@@ -86,8 +86,8 @@ Positional Arguments:
     words               Show sorted unique words from all active tabs of all clients or from
                         specified tabs. This is a helper for webcomplete plugin that helps
                         complete words from the browser
-    text                Show text from all tabs or from specified tabs
-    html                Show html from all tabs or from specified tabs
+    text                Show text from the given tabs, or every tab with 'all'
+    html                Show html from the given tabs, or every tab with 'all'
     dup                 Display reminder on how to show duplicate tabs using command-line tools
     windows             Display available prefixes and window IDs, along with the number of tabs
                         in every window
@@ -139,6 +139,14 @@ brotab js b.1.862 '[...document.links].map(a => a.href)'
 brotab js --raw b.1.862 'document.querySelector("h1").innerText'
 echo 'new Promise(r => setTimeout(() => r(location.href), 500))' | brotab js b.1.862
 ```
+
+#### Reading pages (`brotab text`, `brotab html`)
+
+`brotab text <tab>` and `brotab html <tab>` print `id <TAB> title <TAB> url <TAB> content`
+for the tabs given (ids such as `a.1.2`, or a title or URL fragment). Without a tab they
+are an error: reading every open tab has to be asked for, with `brotab text all` or
+`brotab text --all` (likewise for `html`). This stops a script or an LLM from dumping all
+open pages by leaving out the tab id. `brotab index` still indexes every tab.
 
 #### Running JavaScript (`brotab js`)
 
