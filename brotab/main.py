@@ -1164,8 +1164,9 @@ def run_js(args):
     if tab_id is None:
         return 1
     world = 'MAIN' if args.world == 'main' else 'USER_SCRIPT'
-    brotab_logger.info('Running JavaScript in %s (%s)', tab_id, world)
-    reply = MultipleMediatorsAPI(apis).run_js(tab_id, code, world)
+    frames = 'all' if args.all_frames else 'top'
+    brotab_logger.info('Running JavaScript in %s (%s, frames=%s)', tab_id, world, frames)
+    reply = MultipleMediatorsAPI(apis).run_js(tab_id, code, world, frames)
 
     if 'error' in reply:
         print_error('%s: %s' % (tab_id, reply['error']))
@@ -1190,7 +1191,8 @@ def _audit_target(entry):
                         for u in fields['updates'] if isinstance(u, dict))
     if 'code' in fields:
         code = ' '.join(fields['code'].split())
-        return 'tab %s [%s]: %s' % (fields.get('tab_id'), fields.get('world'), code[:120])
+        frames = ' all-frames' if fields.get('frames') == 'all' else ''
+        return 'tab %s [%s%s]: %s' % (fields.get('tab_id'), fields.get('world'), frames, code[:120])
     if args.get('tab_id'):
         return 'tab %s' % args['tab_id']
     return entry.get('path', '')
@@ -1960,6 +1962,12 @@ def build_parser():
         main: the page's own context (sees its variables; subject to its CSP)''')
     parser_run_js.add_argument('--raw', '-r', action='store_true', default=False,
                                help='print a string result as plain text, not JSON')
+    parser_run_js.add_argument(
+        '--all-frames', action='store_true', default=False,
+        help='''run the code in every frame of the tab, including cross-origin
+        iframes (e.g. Word for the web inside SharePoint), and print the first
+        result that is not null/undefined. Make the code return null in frames
+        it does not mean, e.g. by checking location.host''')
 
     parser_get_html = subparsers.add_parser(
         'html',

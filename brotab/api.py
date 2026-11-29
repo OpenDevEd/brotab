@@ -410,12 +410,16 @@ class SingleMediatorAPI(object):
     def get_text(self, args, delimiter_regex, replace_with):
         return self.get_text_or_html('get_text', args, delimiter_regex, replace_with)
 
-    def run_js(self, tab_id: str, code: str, world: str = 'USER_SCRIPT'):
-        """Run JavaScript in a tab. Returns {"result": ...} or {"error": ...}."""
-        logger.info('SingleMediatorAPI: run_js: %s (%s)', tab_id, world)
+    def run_js(self, tab_id: str, code: str, world: str = 'USER_SCRIPT', frames: str = 'top'):
+        """Run JavaScript in a tab. Returns {"result": ...} or {"error": ...}.
+        frames: 'top' (the tab's main document) or 'all' (every frame)."""
+        logger.info('SingleMediatorAPI: run_js: %s (%s, frames=%s)', tab_id, world, frames)
         _prefix, _window_id, local_tab_id = split_prefixed_tab_id(tab_id)
+        data = {'tab_id': local_tab_id, 'code': code, 'world': world}
+        if frames != 'top':
+            data['frames'] = frames
         try:
-            reply = self._post('/run_js', {'tab_id': local_tab_id, 'code': code, 'world': world})
+            reply = self._post('/run_js', data)
         except HTTPError as error:
             if error.code == 404:
                 return {'error': 'this mediator has no /run_js route; it is an older brotab. '
@@ -569,10 +573,10 @@ class MultipleMediatorsAPI(object):
                 api.filter_tabs(tabs_before),
                 api.filter_tabs(tabs_after))
 
-    def run_js(self, tab_id: str, code: str, world: str = 'USER_SCRIPT'):
+    def run_js(self, tab_id: str, code: str, world: str = 'USER_SCRIPT', frames: str = 'top'):
         for api in self._apis:
             if api.prefix_match(tab_id):
-                return api.run_js(tab_id, code, world)
+                return api.run_js(tab_id, code, world, frames)
         return {'error': 'No client for tab %s' % tab_id}
 
     def _get_api_by_prefix(self, prefix):

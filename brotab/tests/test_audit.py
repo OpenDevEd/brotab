@@ -48,7 +48,7 @@ def test_run_js_logs_code_caller_and_result(tmp_path):
     response = post_js(server, headers={'X-Brotab-Caller': caller})
 
     assert response.status_code == 200
-    remote_api.run_js.assert_called_once_with(7, 'document.title', 'USER_SCRIPT')
+    remote_api.run_js.assert_called_once_with(7, 'document.title', 'USER_SCRIPT', 'top')
     request, result = [e for e in entries(audit) if e.get('endpoint') == 'run_js']
     assert request['phase'] == 'request' and request['kind'] == 'manipulate'
     assert request['fields']['code'] == 'document.title'

@@ -234,6 +234,8 @@ class AuditLog:
                     out['tab'] = reply['tab']
                 if 'error' in reply:
                     out['error'] = reply['error']
+                if 'frameId' in reply:
+                    out['frameId'] = reply['frameId']
                 if 'result' in reply:
                     out['result'] = _content(json.dumps(reply['result'], ensure_ascii=False), mode)
             return out or {'response': _content(body, mode)}

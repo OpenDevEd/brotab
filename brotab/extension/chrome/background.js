@@ -1229,7 +1229,7 @@ function getVersion() {
 // which Chrome only exposes once "Allow user scripts" is switched on for this
 // extension in chrome://extensions (and needs Chrome 135+ for execute()).
 // Replies {result: <value>} or {error: <message>}.
-function runJs(tab_id, code, world) {
+function runJs(tab_id, code, world, frames) {
   let userScripts;
   try {
     userScripts = chrome.userScripts;
@@ -1242,21 +1242,37 @@ function runJs(tab_id, code, world) {
     return;
   }
   chrome.tabs.get(tab_id).then(
-    (tab) => runJsIn(userScripts, tab_id, code, world, {url: tab.url, title: tab.title}),
-    () => runJsIn(userScripts, tab_id, code, world, null)
+    (tab) => runJsIn(userScripts, tab_id, code, world, {url: tab.url, title: tab.title}, frames),
+    () => runJsIn(userScripts, tab_id, code, world, null, frames)
   );
 }
 
-function runJsIn(userScripts, tab_id, code, world, tabInfo) {
+function runJsIn(userScripts, tab_id, code, world, tabInfo, frames) {
   // tabInfo (url and title before the code ran) goes into the reply for the audit log.
   const reply = (obj) => port.postMessage(tabInfo ? Object.assign({tab: tabInfo}, obj) : obj);
+  const allFrames = frames === 'all';
   userScripts.execute({
-    target: {tabId: tab_id},
+    target: allFrames ? {tabId: tab_id, allFrames: true} : {tabId: tab_id},
     js: [{code: code}],
     world: world === 'MAIN' ? 'MAIN' : 'USER_SCRIPT',
     injectImmediately: true,
   }).then(
     (results) => {
+      if (allFrames) {
+        // Every frame runs the code; reply with the first frame that returned
+        // something (not null/undefined), else the first error, else null.
+        const list = results || [];
+        const hit = list.find((r) => !r.error && r.result !== undefined && r.result !== null);
+        const failed = list.find((r) => r.error);
+        if (hit) {
+          reply({result: hit.result, frameId: hit.frameId});
+        } else if (failed) {
+          reply({error: `${failed.error}`});
+        } else {
+          reply({result: null});
+        }
+        return;
+      }
       const first = results && results.length ? results[0] : null;
       if (first && first.error) {
         reply({error: `${first.error}`});
@@ -1452,7 +1468,7 @@ function handleNativeMessage(command) {
   // Add handler for version request
   else if (command['name'] == 'run_js') {
     console.log('Running JavaScript in tab', command['tab_id'], 'world', command['world']);
-    runJs(command['tab_id'], command['code'], command['world']);
+    runJs(command['tab_id'], command['code'], command['world'], command['frames'] || 'top');
   }
 
   else if (command['name'] == 'drain_events') {

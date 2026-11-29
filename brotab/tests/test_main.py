@@ -364,6 +364,20 @@ class TestQueryUpdate(WithMediator):
         assert self.mediator.transport.sent[0]['world'] == 'MAIN'
         assert stdout.getvalue() == 'Ticket\n'
 
+    def test_js_all_frames(self):
+        self.mediator.transport.received_extend([
+            'mocked',
+            {'result': 'in frame', 'frameId': 5},
+        ])
+
+        with patch('sys.stdout', new_callable=StringIO) as stdout, \
+                patch('brotab.main.stdout_buffer_write', side_effect=lambda s: stdout.write(s.decode('utf-8'))):
+            self._run_commands(['js', '--all-frames', '--raw', 'a.1.2', 'location.host'])
+
+        self._assert_init()
+        assert self.mediator.transport.sent[0]['frames'] == 'all'
+        assert stdout.getvalue() == 'in frame\n'
+
     def test_js_reports_extension_error(self):
         self.mediator.transport.received_extend([
             'mocked',
